@@ -1,5 +1,14 @@
 # coverageSim (development version)
 
+* `rdg_parameters(translon_exempt = "auto")`: genes that keep the start-codon table for
+  their leader translons although `p_init_translon` is set. "auto" (default): when a
+  condition changes `reinit_distance` (ISR-type scenario), genes with the
+  delayed-reinitiation layout (a translated uORF followed by a uoORF over the CDS start:
+  ATF4 / ATF5 / PPP1R15A-like) are exempt, so the ATF4-like CDS gain under ISR stays
+  3.7x (1.1x without the exemption); genes with only a uORF keep the fitted 0.3.
+  Without such a scenario no gene is exempt and results are unchanged. Also NULL, transcript ids or a function; `simRDGflow()` records
+  the exempt genes in `metadata(result)$rdg_translon_exempt`.
+
 * "noisy" preset on the geometry bank (Carina, 2026-12-02): `simulation_preset("noisy")` now draws read geometry from
   `rfp_geometry_bank()` like "realistic" (one real library per simulated study) and widens each drawn library:
   +-1 nt offset jitter (20% to each neighbouring offset) and 8% extra 20-24 nt reads at the library's most likely
