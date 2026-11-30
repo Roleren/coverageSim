@@ -62,15 +62,15 @@ library_alpha = 8)` (hierarchical consensus -> study -> library codon profile), 
 genome). Values from claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md` (study alpha 1.2-1.5 per codon,
 correlation ~5 codons, library alpha 4-10) and backclaude t64 / t69 (gene frame sd 0.06-0.15).
 
-Small-scale check with the DMN analysis metrics (250 genes, human lengths, 2 studies x 2 replicates, ~0.9 P-sites per
-codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md`):
+Small-scale check with the DMN analysis metrics (250 genes, human lengths, 2 studies x 2 replicates, 3.5 P-sites
+per codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md`):
 
 | metric | realistic (human_v2) | realistic_v3 | real |
 | --- | --- | --- | --- |
-| replicate beta-binomial rho, 1 / 5 / 30 codons | 0.037 / 0.024 / 0.008 | 0.059 / 0.034 / 0.010 | 0.060 / 0.028 / 0.006 |
-| cross-study rho (codon) | 0.038 | 0.20 | 0.25-0.30 |
-| zero codons at 1-3 / 3-10 / 10-30 reads per codon | 0.26 / 0.045 / 0.003 | 0.37 / 0.15 / 0.011 | 0.42 / 0.23 / 0.099 |
-| gene-level shared frame sd (t64 metric) | 0.000 | 0.088 | 0.06-0.15 |
+| replicate beta-binomial rho, 1 / 5 / 30 codons | 0.043 / 0.025 / 0.008 | 0.046 / 0.031 / 0.011 | 0.060 / 0.028 / 0.006 |
+| cross-study rho (codon) | 0.039 | 0.23 | 0.25-0.30 |
+| zero codons at 1-3 / 3-10 / 10-30 reads per codon | 0.27 / 0.047 / 0.027 | 0.38 / 0.15 / 0.071 | 0.42 / 0.23 / 0.099 |
+| gene-level shared frame sd (t64 metric) | 0.013 | 0.085 | 0.06-0.15 |
 
 Remaining gap: zeros at >= 10 reads per codon. In real data 27-48% of those are non-unique P-site 28-mers, which a
 random simulated genome does not have (0 masked positions here); use `mappability_options("track", ...)` with a
