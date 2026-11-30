@@ -104,6 +104,27 @@ You now have genome, gtf and tracks loaded in IGV
 
 `options(coverageSim.codon_dwell = codon_dwell_preset("human"))` with `assign_dwell_groups(count_table, study, tissue_group, peaky)` adds, on the codon weights: the H1 context dwell (offsets -10..+5 around the A site, `inst/extdata/codon_dwell_human.csv`), a codon x offset deviation per study and a smaller one per library (true dwell profiles correlate 0.88 within and 0.37 between studies, as in the human dwell atlas), tissue deltas (built in: "striated") and peaky libraries (1.5x top-10-codon share, 1.6x extra-Poisson variance). The profiles used are written to `codon_dwell_profiles.tsv` (`library_dwell_profile()`). Defaults: all off. See `?codon_dwell_options` and `docs/EXPLAINABILITY_PORTS.md`, which also lists every explainability iteration with its simulator setting and an example combining all ports.
 
+## Hierarchical study / library profile, gene-level frame variation, k-mer mappability (opt-in, 2026-11-30)
+
+Three layers from the DMN vs Poisson analysis (claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md`) and the
+gene-level frame gap (`docs/REALISTIC_RFP.md`); all off by default (the output is then identical to before, tested):
+
+```r
+options(coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, corr_length = 5,  # study -> consensus
+                                                          library_alpha = 6),                     # library -> study, per codon
+        coverageSim.frame_variation = frame_variation_options(sd = 0.08),     # per-gene share moved by +-1 nt
+        coverageSim.mappability = mappability_options("genome", k = 28))      # or ("track", track = GRanges)
+```
+
+`study_profile_options()` multiplies the codon weights by a mean-1 study factor (gamma / Dirichlet / log-normal, CV^2 =
+1 / alpha, AR(1) correlation along the CDS, drawn per study from `colData$study`, `condition` or per library) and a
+per-codon library factor; it is meant to replace `codon_bias_options(zero_prob)`. `frame_variation_options()` moves a
+gene-specific share of the site signal by one nucleotide (shared by all libraries, optional library part).
+`mappability_options()` gives P sites with a non-unique k-mer read no reads (computed from the simulated genome in C++
+or taken from an external track). Truth: `<library>_<region>_layer_truth.tsv.gz`, `frame_variation_truth.tsv`,
+`<library>_<region>_frame_truth.tsv`, `mappability_truth.tsv.gz`, `layer_settings.tsv`. A preset sketch that turns
+them on, `simulation_preset("realistic_v3")`, is not the default; see `docs/PRESETS.md`.
+
 ## Learn end biases independently of the simulation inputs
 
 `learn_end_bias()` estimates 5-prime and 3-prime sequence preferences from a

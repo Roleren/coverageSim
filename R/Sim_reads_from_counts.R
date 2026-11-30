@@ -411,6 +411,11 @@ simNGScoverage <- function(simGenome,
     data.table::fwrite(utr3_run$features, file.path(out_dir, "utr3_features.tsv"), sep = "\t")
   }
   write_codon_dwell_profiles(codon_dwell, out_dir)
+  # Opt-in mappability mask and gene-level frame variation (2026-11-30): run-level masks and truth tables.
+  mappability_masks <- mappability_run_masks(environment(), regionsToSample, simGenome["genome"], dwell_a_shift)
+  write_mappability_truth(mappability_masks, out_dir)
+  write_frame_variation_truth(environment(), regionsToSample, out_dir)
+  write_layer_settings(out_dir)
 
   # Sum the per-region assays: a gene's reads are spread over leader, CDS,
   # trailer and uORFs, and the total per gene is what has to be placed.
@@ -615,6 +620,10 @@ nt_coverage_all_regions <- function(count_table_regions, libClass,
                                           get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
                                           colnames(count_table_regions),
                                           get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 0L))
+        # Opt-in layers (study_profile_options(), frame_variation_options(), mappability_options()); NULL when off.
+        hier_layers <- hier_layers_for_region(
+          region, count_table_regions,
+          get0("mappability_masks", envir = env, inherits = FALSE)[[region]])
         # Calculate bias of coverage
         res <- sim_sequence_bias(ideal_cov, lengths,
                                  alpha_matrix, auto_cor,
@@ -622,7 +631,15 @@ nt_coverage_all_regions <- function(count_table_regions, libClass,
                                  codon_factors = dwell$factors, peaky_power = dwell$power,
                                  codons = get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
                                  a_shift = get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 1L),
-                                 study = field_study(count_table_regions))
+                                 study = field_study(count_table_regions),
+                                 layers = hier_layers)
+        # Opt-in hierarchical profile / frame variation (2026-11-30): per-library truth of the drawn factors.
+        if (!is.null(attr(res, "layer_truth"))) {
+          write_library_layer_truth(attr(res, "layer_truth"),
+                                    dt_region[, .(t = transcript_id[1L]), by = genes]$t,
+                                    colnames(count_table_regions)[1], region,
+                                    get0("out_dir", envir = env, inherits = FALSE))
+        }
         if (!is.null(utr3)) {
           res <- lapply(seq_along(res), function(i) apply_utr3_factors(res[[i]], lengths[i], i, libtype, utr3))
         }

@@ -29,6 +29,7 @@ All settings below are opt-in: with none of them set, every simulation is identi
 | S12 | `options(coverageSim.codon_dwell = ...)`: `codon_dwell_options()`, `codon_dwell_preset()`, `assign_dwell_groups()`, `library_dwell_profile()` | off | `codon_dwell_preset("human")` + `assign_dwell_groups()` |
 | S13 | `codon_bias_options(pp_stall, pp_stall_take, pp_stall_peak, pro_run, pro_run_factor, pause_sharp, pause_flank_width, pause_flank_take)` | off | `codon_bias_preset("human")` |
 | S14 | `codon_bias_options(sharpen = "contrast", contrast_mean, contrast_sd, smooth, field = residual_field_options(field_var, field_scales, shared, gene_sd, smear, gc_bias, study_unit))` | off | `codon_bias_preset("human_v2")` (+ `field$gc_bias = TRUE` for M22) |
+| DMN (11-30) | `study_profile_options()`, `frame_variation_options()`, `mappability_options()` | off | `simulation_preset("realistic_v3")` (sketch) |
 
 Truth tables written next to the libraries: `<library>_ground_truth.tsv` (`ground_truth = TRUE`),
 `<library>_spike_truth.tsv` (S11), `utr3_features.tsv` (S10), `codon_dwell_profiles.tsv` (S12).
@@ -521,3 +522,21 @@ UTR tau2 values of S9 (the preset has no CDS tau2: the field replaces it).
 Known gaps (real vs simulated): per-gene frame profiles (S3), clumping (S5-S6), shorter 3'UTR plateau reads and
 study-specific plateau amplitude (S10), read-length-specific P-site offset errors (GW1.3), ER / nascent-chain classes
 (M2, M8, M9), contamination from missing references (E16-R2, signature only via S11).
+
+**DMN ports (11-30) hierarchical study / library profile, gene-level frame variation, k-mer mappability** (from
+claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md` and the frame gap of `docs/REALISTIC_RFP.md`). Real libraries
+deviate from the consensus by a gamma-like factor per codon (study alpha ~1.3, smooth over ~5 codons; replicates
+alpha 4-10), real replicate noise is constant-CV and per codon (not per nucleotide), 9.3% of human CDS codons have a
+non-unique P-site 28-mer, and real genes differ in frame profile (shared sd 0.06-0.15). Settings, all off by default
+(identical output, tested against a fingerprint of origin/master 9a60d19):
+- `options(coverageSim.study_profile = study_profile_options(family, alpha, corr_length, library_alpha,
+  library_family, library_corr_length, study_unit))`: codon weights x study factor (per study, fixed seed) x library
+  factor (library stream), gamma / dirichlet / lognormal, Gaussian-copula AR(1) correlation. Truth:
+  `<library>_<region>_layer_truth.tsv.gz`.
+- `options(coverageSim.frame_variation = frame_variation_options(sd, library_sd))`: a gene share N(0, sd) of the site
+  signal moved by +-1 nt. Truth: `frame_variation_truth.tsv`, `<library>_<region>_frame_truth.tsv`.
+- `options(coverageSim.mappability = mappability_options("genome" | "track", k, psite_offset, track))`: P sites with
+  a non-unique k-mer read get no reads (gene totals kept). Truth: `mappability_truth.tsv.gz`.
+Truth checks (test_hierarchical_profile.R): study alpha 1.3 and library alpha 6 recovered from simulated reads
+(beta-binomial rho at equal depth), per-gene frame shares recovered to < 0.04 (r > 0.98), masked sites carry no reads.
+Validation of the sketch preset: `docs/PRESETS.md`.

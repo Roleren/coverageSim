@@ -53,6 +53,30 @@ almost every real library, including the ultraperiodic track, so even "noisy" is
 codons (the human_v2 calibration targets windows; real codon variance also includes mappability gaps, isoforms and
 other effects the simulator lacks). No preset produces the < 25 nt reads of real libraries except "noisy".
 
+## Sketch: `realistic_v3` (not the default)
+
+`simulation_preset("realistic_v3")` = "realistic" plus three opt-in layers (2026-11-30; Håkon has not decided on a
+default change, so "realistic" is unchanged): `study_profile_options("gamma", alpha = 1.3, corr_length = 5,
+library_alpha = 8)` (hierarchical consensus -> study -> library codon profile), `frame_variation_options(sd = 0.15)`
+(gene-level frame share) and `mappability_options("genome", k = 28)` (P-site 28-mer uniqueness of the simulated
+genome). Values from claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md` (study alpha 1.2-1.5 per codon,
+correlation ~5 codons, library alpha 4-10) and backclaude t64 / t69 (gene frame sd 0.06-0.15).
+
+Small-scale check with the DMN analysis metrics (250 genes, human lengths, 2 studies x 2 replicates, ~0.9 P-sites per
+codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md`):
+
+| metric | realistic (human_v2) | realistic_v3 | real |
+| --- | --- | --- | --- |
+| replicate beta-binomial rho, 1 / 5 / 30 codons | 0.037 / 0.024 / 0.008 | 0.059 / 0.034 / 0.010 | 0.060 / 0.028 / 0.006 |
+| cross-study rho (codon) | 0.038 | 0.20 | 0.25-0.30 |
+| zero codons at 1-3 / 3-10 / 10-30 reads per codon | 0.26 / 0.045 / 0.003 | 0.37 / 0.15 / 0.011 | 0.42 / 0.23 / 0.099 |
+| gene-level shared frame sd (t64 metric) | 0.000 | 0.088 | 0.06-0.15 |
+
+Remaining gap: zeros at >= 10 reads per codon. In real data 27-48% of those are non-unique P-site 28-mers, which a
+random simulated genome does not have (0 masked positions here); use `mappability_options("track", ...)` with a
+real-genome track, or a genome with paralogs, to add them. Frame sd 0.08 gave only 0.046 after fragment geometry,
+hence 0.15. The first sketch (library alpha 6, library correlation 1 codon) overshot replicate rho (0.082).
+
 ## Yeast
 
 The shipped codon, RNase and end-bias tables are human (`*_human.csv`, `realistic_rfp_geometry_SRR12651187.rds`), and

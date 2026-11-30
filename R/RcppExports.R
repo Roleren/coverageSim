@@ -9,6 +9,10 @@ write_feature_sequences_cpp <- function(tx, leader, cds_length, gene, start, end
     .Call(`_coverageSim_write_feature_sequences_cpp`, tx, leader, cds_length, gene, start, end, classes, starts, has_start, chosen_stops, stop_codons, max_rounds)
 }
 
+kmer_occurrences_cpp <- function(seqs, k, query_seq, query_start, query_minus) {
+    .Call(`_coverageSim_kmer_occurrences_cpp`, seqs, k, query_seq, query_start, query_minus)
+}
+
 raw_open_writer_cpp <- function(path, gzip, threads) {
     .Call(`_coverageSim_raw_open_writer_cpp`, path, gzip, threads)
 }

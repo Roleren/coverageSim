@@ -715,7 +715,7 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
                               seq_acf = 9, rnase_acf =
                                 c(0.5, 2, 1, 10, 2, 1, 0.5), region = "cds",
                               codon_factors = NULL, peaky_power = 1, codons = NULL, a_shift = 1L,
-                              study = NULL) {
+                              study = NULL, layers = NULL) {
   # The start codon's weight says how often a decoding site sits on the start
   # codon itself. For an A-site table that is almost never, because initiation
   # places the start codon in the P site, not the A site. The chain below cannot
@@ -836,6 +836,14 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   if (!is.null(alpha_matrix)) {
     res <- apply_residual_field(res, codon_bias_options()$field, codons, a_shift, study)
   }
+  # Step 1i (opt-in, study_profile_options(), 2026-11-30): hierarchical study / library codon profile, the study
+  # factor drawn per study (fixed seed), the library factor from the library's own random stream.
+  hier_truth <- NULL
+  if (!is.null(alpha_matrix) && !is.null(layers) && !is.null(layers$study_profile)) {
+    pl <- apply_profile_layers(res, layers)
+    res <- pl$res
+    hier_truth <- list(study = pl$study, library = pl$library, study_name = layers$study)
+  }
   # Step 1d (opt-in, codon_bias_options(zero_prob > 0)): replicate-shared masked codon sites, drawn after the pauses
   # with seed + 1000 (independent of the pause draws, identical for all libraries of a genome, also when
   # per_genome_draws is FALSE). Applied to all 3 nucleotides of the codon in the cleanup below, after the RNase smearing
@@ -889,6 +897,13 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
       rolling_weighted_sum(c(edge_padding, x, edge_padding), rnase_acf)
     })
   }
+  # Step 3b (opt-in, frame_variation_options(), 2026-11-30): gene-level frame-share variation, a share of each gene's
+  # site signal moved by one nucleotide.
+  if (!is.null(alpha_matrix) && !is.null(layers) && !is.null(layers$frame)) {
+    fs <- draw_frame_shifts(length(res), layers$frame, layers$region)
+    res <- lapply(seq_along(res), function(i) apply_frame_shift(res[[i]], fs$total[i]))
+    hier_truth$frame <- fs
+  }
   # Step 4: restore the scale. Smearing moved signal around; rescaling to the
   # original mean makes sure it neither created nor destroyed any. Exact zeros
   # are then nudged to a tiny positive number, because a Dirichlet concentration
@@ -918,6 +933,15 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
       # (frame bias, RNase smearing) land on the codon's 2nd and 3rd nucleotide
       codon_ac_rnase_alphas[c(first, first + 1L, first + 2L)] <- 0
     }
+    # Opt-in mappability mask (mappability_options(), 2026-11-30): sites whose P-site k-mer is not unique get no
+    # reads; a gene without any mappable site keeps its weights.
+    if (!is.null(layers$nt_mask)) {
+      m <- layers$nt_mask[[i]]
+      if (length(m) != length(codon_ac_rnase_alphas)) stop("mappability mask does not match the sites of gene ", i, ": ", length(m), " vs ", length(codon_ac_rnase_alphas))
+      if (all(m)) {
+        warning("mappability: gene ", i, " has no uniquely mappable site; left unmasked", call. = FALSE)
+      } else if (any(m)) codon_ac_rnase_alphas[m] <- 0
+    }
     if (!is.null(tau2_blocks)) {
       n_nt <- if (!is.null(alpha_matrix)) 3L * length(alpha_matrix[[i]]) else lengths[i]
       margin <- max((length(codon_ac_rnase_alphas) - n_nt) %/% 2L, 0L)
@@ -928,7 +952,7 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
     codon_ac_rnase_alphas[codon_ac_rnase_alphas == 0] <- 1e-24
     return(codon_ac_rnase_alphas)
   })
-
+  if (!is.null(hier_truth)) attr(res, "layer_truth") <- hier_truth
   return(res)
 }
 

@@ -1,5 +1,9 @@
 # coverageSim (development version)
 
+* Opt-in layers (default off, output unchanged): `study_profile_options()` (hierarchical consensus -> study ->
+  library codon profile, per-codon library noise), `frame_variation_options()` (gene-level frame-share variation),
+  `mappability_options()` (k-mer uniqueness mask of P sites, C++ `kmer_occurrences_cpp()`, or an external track),
+  with truth tables per layer, and the preset sketch `simulation_preset("realistic_v3")` (not the default).
 * `simulate_raw_reads()`: raw FASTQ with a per-read truth table from footprints
   (drawn from sequences, given as a table, or a coverageSim library as genomic
   ranges). Adds 5' / 3' UMIs and fixed barcodes, untemplated bases, poly(A) tail,

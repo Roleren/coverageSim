@@ -45,6 +45,21 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// kmer_occurrences_cpp
+Rcpp::IntegerVector kmer_occurrences_cpp(Rcpp::CharacterVector seqs, int k, Rcpp::IntegerVector query_seq, Rcpp::IntegerVector query_start, Rcpp::LogicalVector query_minus);
+RcppExport SEXP _coverageSim_kmer_occurrences_cpp(SEXP seqsSEXP, SEXP kSEXP, SEXP query_seqSEXP, SEXP query_startSEXP, SEXP query_minusSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::CharacterVector >::type seqs(seqsSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type query_seq(query_seqSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type query_start(query_startSEXP);
+    Rcpp::traits::input_parameter< Rcpp::LogicalVector >::type query_minus(query_minusSEXP);
+    rcpp_result_gen = Rcpp::wrap(kmer_occurrences_cpp(seqs, k, query_seq, query_start, query_minus));
+    return rcpp_result_gen;
+END_RCPP
+}
 // raw_open_writer_cpp
 SEXP raw_open_writer_cpp(Rcpp::CharacterVector path, bool gzip, int threads);
 RcppExport SEXP _coverageSim_raw_open_writer_cpp(SEXP pathSEXP, SEXP gzipSEXP, SEXP threadsSEXP) {
@@ -216,6 +231,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_coverageSim_sample_uniform_regions_cpp", (DL_FUNC) &_coverageSim_sample_uniform_regions_cpp, 3},
     {"_coverageSim_write_feature_sequences_cpp", (DL_FUNC) &_coverageSim_write_feature_sequences_cpp, 12},
+    {"_coverageSim_kmer_occurrences_cpp", (DL_FUNC) &_coverageSim_kmer_occurrences_cpp, 5},
     {"_coverageSim_raw_open_writer_cpp", (DL_FUNC) &_coverageSim_raw_open_writer_cpp, 3},
     {"_coverageSim_raw_write_fastq_cpp", (DL_FUNC) &_coverageSim_raw_write_fastq_cpp, 2},
     {"_coverageSim_raw_close_writer_cpp", (DL_FUNC) &_coverageSim_raw_close_writer_cpp, 1},

@@ -4,10 +4,12 @@
 \alias{simulation_preset}
 \title{Simulation difficulty presets: clean, realistic and noisy}
 \usage{
-simulation_preset(name = c("realistic", "clean", "noisy"))
+simulation_preset(name = c("realistic", "clean", "noisy", "realistic_v3"))
 }
 \arguments{
-\item{name}{"clean", "realistic" or "noisy".}
+\item{name}{"clean", "realistic", "noisy" or "realistic_v3" (a sketch, not the default: "realistic" plus the
+opt-in hierarchical study / library profile, gene-level frame variation and k-mer mappability layers; see
+\code{\link{study_profile_options}} and \code{docs/PRESETS.md}).}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
