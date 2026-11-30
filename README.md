@@ -1,6 +1,20 @@
 # coverageSim
 ### Simulating Ribosome profiling data for tool validation
-![](inst/images/coverageSim_overview.png)
+![How a simulated Ribo-seq library is built](inst/images/coverageSim_how_a_library_is_built.png)
+
+Every layer that shapes a simulated library, in the order applied (filled boxes = always on, dashed = opt-in and off by
+default; S-numbers refer to `docs/EXPLAINABILITY_PORTS.md`):
+
+![coverageSim layers](inst/images/coverageSim_layers.png)
+
+<details><summary>The model, layer by layer, with formulas</summary>
+
+![coverageSim model, layer by layer](inst/images/coverageSim_model_layer_by_layer.png)
+
+</details>
+
+Raw FASTQ output with barcodes, UMIs, adapters and a per-read truth table (`simulate_raw_reads()`) is not drawn yet.
+Figures by Carina's agent (carina-claude), November 2026; the original concept figure is `inst/images/coverageSim_overview.png`.
 
 
 ## How to install
