@@ -51,6 +51,63 @@ test_that("clean geometry has one offset per length, noisy geometry spreads offs
   expect_true(all(r$n >= 3))
 })
 
+test_that("noisy draws read geometry from the bank per study and widens it; legacy geometry is opt-in", {
+  nz <- simulation_preset("noisy")
+  g <- nz$coverage$fragment_geometry
+  real <- realistic_rfp_settings()$fragment_geometry
+  # same bank, unit and seed as realistic: the same real library per simulated library
+  expect_equal(nrow(g$geometry_bank$table), nrow(real$geometry_bank$table))
+  expect_equal(g$geometry_bank$unit, "study")
+  expect_equal(g$geometry_bank$widen, noisy_geometry_widen())
+  expect_identical(g$frame_bias, list(source = "none"))
+  gn <- normalize_fragment_geometry(g)
+  lib_n <- geometry_for_library(gn, "RFP_WT_r1", "studyA")
+  lib_r <- geometry_for_library(normalize_fragment_geometry(real), "RFP_WT_r1", "studyA")
+  expect_identical(attr(lib_n, "bank_run"), attr(lib_r, "bank_run"))
+  w <- noisy_geometry_widen()
+  base <- data.table::as.data.table(lib_r$distribution)
+  d <- data.table::as.data.table(lib_n$distribution)
+  expect_equal(sum(d$probability), 1, tolerance = 1e-9)
+  # short-read tail: share and lengths; offsets within +-1 of the library's most likely offset
+  expect_equal(sum(d[fragment_length %in% w$short_lengths, probability]), w$short_share, tolerance = 1e-9)
+  mode_off <- base[, .(p = sum(probability)), by = site_offset][which.max(p), site_offset]
+  expect_true(all(abs(d[fragment_length %in% w$short_lengths, site_offset] - mode_off) <= 1L))
+  # jitter bounds: every offset within +-1 nt of an offset the real library has at that length
+  long <- d[!fragment_length %in% w$short_lengths]
+  for (len in unique(long$fragment_length)) {
+    o <- base[fragment_length == len, site_offset]
+    expect_true(all(vapply(long[fragment_length == len, site_offset], function(x) min(abs(x - o)) <= 1L, logical(1))))
+  }
+  # length shares of the real library are kept (scaled by 1 - short_share)
+  ls <- merge(base[, .(b = sum(probability)), by = fragment_length], long[, .(n = sum(probability)), by = fragment_length])
+  expect_equal(ls$n, ls$b * (1 - w$short_share), tolerance = 1e-9)
+  # periodicity is lower than the real library's: the most likely offset loses 2 x jitter of its own mass
+  best <- base[, .SD[which.max(probability)], by = fragment_length]
+  wb <- merge(best, long, by = c("fragment_length", "site_offset"))
+  expect_true(all(wb$probability.y / (1 - w$short_share) < wb$probability.x))
+  # jitter arithmetic on a toy library
+  toy <- widen_geometry(data.frame(fragment_length = 28L, site_offset = 15L, probability = 1),
+                        offset_jitter = 0.2, short_share = 0)
+  expect_equal(toy$site_offset, 14:16); expect_equal(toy$probability, c(0.2, 0.6, 0.2))
+  expect_error(normalize_fragment_geometry(utils::modifyList(g, list(geometry_bank = list(widen = list(offset_jitter = 0.5))))),
+               "offset_jitter")
+  expect_error(normalize_fragment_geometry(utils::modifyList(g, list(geometry_bank = list(widen = list(bogus = 1))))),
+               "bogus")
+  # legacy opt-in reproduces the former noisy geometry exactly
+  leg <- simulation_preset("noisy", noisy_geometry = "legacy_SRR12651187")$coverage$fragment_geometry
+  old <- realistic_rfp_settings(geometry = "legacy_SRR12651187")$fragment_geometry
+  old$distribution <- spread_offset_geometry(old$distribution)
+  old$geometry_bank <- NULL
+  old$frame_bias <- list(source = "none")
+  expect_identical(leg, old)
+  expect_null(leg$geometry_bank)
+  expect_equal(sum(leg$distribution[leg$distribution$fragment_length < 25, ]$probability), 0.12, tolerance = 1e-9)
+  # other presets ignore the option; bad values fail
+  expect_identical(simulation_preset("clean", noisy_geometry = "legacy_SRR12651187")$coverage,
+                   simulation_preset("clean")$coverage)
+  expect_error(simulation_preset("noisy", noisy_geometry = "bogus"))
+})
+
 test_that("noisy codon preset is human_v2 plus documented extra noise; clean has no pauses", {
   v2 <- codon_bias_preset("human_v2"); nz <- codon_bias_preset("noisy"); cl <- codon_bias_preset("clean")
   expect_equal(nz$field$field_var, 2 * v2$field$field_var)

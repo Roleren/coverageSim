@@ -17,8 +17,30 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | 3'UTR layer | off | `utr3_preset("human")` | human, plateau_prob 0.12 |
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
 | RNase kernel (RFP) | 0.05, 0.4, 0.05, **10**, 0.4, 0.05, 0.05 | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
-| Fragment geometry | bank median (497 human libraries) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | legacy SRR12651187 offsets +-1 nt, off-peak offsets >= 0.6 x best, 12% 20-24 nt reads (offsets 8-12), no frame bias |
+| Fragment geometry | bank median (497 human libraries) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
 | Technical artefacts | none (ofst output) | 15% multimapped molecules (1 secondary) | 35% multimapped (2 secondaries), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
+
+## Noisy read geometry (2026-12-02)
+
+`simulation_preset("noisy")` draws read geometry like "realistic": the geometry bank assigns every simulated library
+the read-length shares and A-site offsets of one real human library (`geometry_unit = "study"`: one real study per
+simulated study, deterministic from the names, recorded in `<sample>_geometry_source.tsv`). Each drawn library is
+then widened (`fragment_geometry$geometry_bank$widen`, `noisy_geometry_widen()`, applied by `widen_geometry()`):
+
+- **+-1 nt offset jitter**, `offset_jitter = 0.2`: 20% of every length / offset cell moves to offset - 1 and 20% to
+  offset + 1 (60% stay); the length shares of the real library are kept. Offsets never leave `[0, length)`.
+- **Extra short reads**, `short_share = 0.08`, `short_lengths = 20:24`: 8% of all reads, evenly over 20-24 nt, at the
+  library's most likely offset with the same +-1 jitter (short footprints keep the 5' end of the full footprint).
+  Real human libraries have a median 6% of reads < 25 nt; the bank itself covers 25-36 nt.
+- No frame bias table; the wider RNase kernel stays.
+
+The parameters are conservative on purpose: a real library already carries its own frame leakage, so the jitter is
+on top of real variation instead of replacing it with a flat spread.
+
+**Legacy option**: `simulation_preset("noisy", noisy_geometry = "legacy_SRR12651187")` gives the geometry "noisy" used
+before 2026-12-02 (identical object): the single-library SRR12651187 table with offsets +-1 nt, off-peak offsets
+lifted to >= 0.6 x the best (`spread_offset_geometry()`), 12% 20-24 nt reads at offsets 8-12. Its length shares
+include rRNA fragments, hence a bimodal 26 / 31 nt profile; the validation numbers below were measured with it.
 
 ## Validation against real libraries
 
@@ -31,7 +53,7 @@ audit) and 25 yeast libraries, unique mappers (all mappers for the multimapper s
 tracks. Simulated: 1,000 genes, 2 replicates per preset.
 
 Results (`open_workspace/claude-megafst/coverageSim_changes/presets_and_limitations.md`, percentile among the 80
-human libraries):
+human libraries; "noisy" measured with its former, now opt-in, legacy geometry; not yet re-measured with the bank):
 
 | Metric | human p10 / median / p90 | clean | realistic | noisy |
 | --- | --- | --- | --- | --- |

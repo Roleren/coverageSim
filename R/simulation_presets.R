@@ -31,6 +31,31 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
   out[]
 }
 
+# Widening of the bank geometry in the noisy preset (documented in docs/PRESETS.md): conservative on top of a real
+# library (which already has its own frame leakage): 20% of each offset's reads to each neighbouring offset (60%
+# stay), 8% extra short reads (real human median of reads < 25 nt: 6%).
+noisy_geometry_widen <- function() list(offset_jitter = 0.2, short_share = 0.08, short_lengths = 20:24)
+
+# Fragment geometry of the noisy preset: the bank geometry (one real library per simulated study, as "realistic")
+# widened per library, no frame bias; or the former legacy spread (opt-in).
+noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "legacy_SRR12651187")) {
+  noisy_geometry <- match.arg(noisy_geometry)
+  if (noisy_geometry == "legacy_SRR12651187") {
+    legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")$fragment_geometry
+    legacy$distribution <- spread_offset_geometry(legacy$distribution)
+    legacy$geometry_bank <- NULL
+    legacy$frame_bias <- list(source = "none")
+    return(legacy)
+  }
+  w <- noisy_geometry_widen()
+  g <- bank_geometry
+  g$geometry_bank$widen <- w
+  # the distribution is the fallback without a bank: the widened bank median
+  g$distribution <- widen_geometry(g$distribution, w$offset_jitter, w$short_share, w$short_lengths)
+  g$frame_bias <- list(source = "none")
+  g
+}
+
 #' Simulation difficulty presets: clean, realistic and noisy
 #'
 #' One parameter set per difficulty level over every simulator layer (genome, gene counts, region shares, codon
@@ -38,8 +63,10 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' (\code{codon_bias_preset("human_v2")}, \code{realistic_rfp_settings()}, \code{utr3_preset("human")}, B1 region
 #' shares). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
 #' ultraperiodic human libraries with ~90\% frame 0), little codon-level noise, low gene dispersion, few UTR reads,
-#' no spikes, no multimapping. "noisy" is harder than real data: low periodicity (flat offset spread, short-read
-#' tail, no frame bias), strong codon-level noise (doubled residual field, footprint GC bias, zero mask), high gene
+#' no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of one real
+#' library per simulated study from the geometry bank, as in "realistic", widened by +-1 nt offset jitter and an
+#' extra 20-24 nt short-read tail, no frame bias; \code{noisy_geometry = "legacy_SRR12651187"} restores the
+#' former flat spread of the single-library SRR12651187 table), strong codon-level noise (doubled residual field, footprint GC bias, zero mask), high gene
 #' dispersion, UTR background (contamination-like reads outside the CDS), spikes, multimapping and PCR duplicates,
 #' and gene architectures with more uORFs. Where each preset falls relative to real human libraries:
 #' \code{docs/PRESETS.md}.
@@ -47,6 +74,12 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' @param name (the old name "realistic_v3" still works but is deprecated and warns) "clean", "realistic", "noisy" or "realistic_heterogeneous_multistudy" (a sketch, not the default: "realistic" plus the
 #'  opt-in hierarchical study / library profile and gene-level frame variation layers; see
 #'  \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).
+#' @param noisy_geometry read geometry of the "noisy" preset (ignored by the other presets): "bank" (default; one
+#'  geometry bank library per simulated study, widened with \code{noisy_geometry_widen()}: 20\% of every offset's
+#'  reads moved to each neighbouring offset (+-1 nt) and 8\% extra 20-24 nt reads at the library's most likely
+#'  offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
+#'  table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
+#'  its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
 #'  \code{count_tables} (\code{simCountTables()}), \code{regions} (\code{simCountTablesRegions()}) and
@@ -63,18 +96,19 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' p <- simulation_preset("clean")
 #' p$description
 #' names(p$coverage)
-simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy")) {
+simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
+                              noisy_geometry = c("bank", "legacy_SRR12651187")) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
     name <- "realistic_heterogeneous_multistudy"
   }
   name <- match.arg(name)
+  noisy_geometry <- match.arg(noisy_geometry)
   if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset())
   real <- realistic_rfp_settings()
   geo <- real$fragment_geometry
-  # clean: one offset per length of the bank median; noisy: spread of the legacy SRR12651187 geometry (unchanged)
-  legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")$fragment_geometry
+  # clean: one offset per length of the bank median; noisy: bank geometry per study, widened (or the legacy spread)
   v2 <- codon_bias_preset("human_v2")
   b1 <- list(leader = list(RFP = 0.025, RNA = 0.3, CAGE = 1, PAS = 0),
              cds = list(RFP = 0.938, RNA = 0.4, CAGE = 0, PAS = 0),
@@ -118,8 +152,15 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
       regions = list(region_proportion = b1, region_dmn_concentration = 1),
       coverage = c(real, list(technical_artifacts = list(multimapping_rate = 0.15, secondary_alignments = 1L)))),
     noisy = list(
-      description = paste("Harder than real data: flat P-site offset spread, a wide RNase kernel and a 20-24 nt",
-                          "short-read tail (low periodicity), doubled residual field with footprint GC bias and a 30% zero mask,",
+      description = paste(if (noisy_geometry == "bank") {
+                            paste("Harder than real data: read geometry of one real library per simulated study (geometry",
+                                  "bank) with +-1 nt offset jitter, an extra 20-24 nt short-read tail and a wide RNase kernel",
+                                  "(low periodicity),")
+                          } else {
+                            paste("Harder than real data: flat P-site offset spread of the legacy SRR12651187 geometry,",
+                                  "a wide RNase kernel and a 20-24 nt short-read tail (low periodicity),")
+                          },
+                          "doubled residual field with footprint GC bias and a 30% zero mask,",
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
                           "up to 3 uORFs per leader."),
@@ -131,7 +172,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
       coverage = list(dmn_alpha_scale = 1.5,
                       # wider RNase smear than the default kernel
                       rnase_bias = list(RFP = c(1, 3, 2, 10, 3, 2, 1), RNA = 1, CAGE = 1, PAS = 1),
-                      fragment_geometry = with_geometry(legacy, spread_offset_geometry(legacy$distribution)),
+                      fragment_geometry = noisy_fragment_geometry(geo, noisy_geometry),
                       technical_artifacts = list(multimapping_rate = 0.35, secondary_alignments = 2L,
                                                  duplication_rate = 0.2, duplicate_copies = 1L,
                                                  spike_sites = 4L, spike_library_fraction = 0.34,

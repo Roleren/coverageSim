@@ -5,13 +5,21 @@
 \title{Simulation difficulty presets: clean, realistic and noisy}
 \usage{
 simulation_preset(
-  name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy")
+  name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
+  noisy_geometry = c("bank", "legacy_SRR12651187")
 )
 }
 \arguments{
 \item{name}{(the old name "realistic_v3" still works but is deprecated and warns) "clean", "realistic", "noisy" or "realistic_heterogeneous_multistudy" (a sketch, not the default: "realistic" plus the
 opt-in hierarchical study / library profile and gene-level frame variation layers; see
 \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).}
+
+\item{noisy_geometry}{read geometry of the "noisy" preset (ignored by the other presets): "bank" (default; one
+geometry bank library per simulated study, widened with \code{noisy_geometry_widen()}: 20\% of every offset's
+reads moved to each neighbouring offset (+-1 nt) and 8\% extra 20-24 nt reads at the library's most likely
+offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
+table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
+its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
@@ -32,8 +40,10 @@ structure, fragment geometry and frame, technical artefacts). "realistic" is the
 (\code{codon_bias_preset("human_v2")}, \code{realistic_rfp_settings()}, \code{utr3_preset("human")}, B1 region
 shares). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
 ultraperiodic human libraries with ~90\% frame 0), little codon-level noise, low gene dispersion, few UTR reads,
-no spikes, no multimapping. "noisy" is harder than real data: low periodicity (flat offset spread, short-read
-tail, no frame bias), strong codon-level noise (doubled residual field, footprint GC bias, zero mask), high gene
+no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of one real
+library per simulated study from the geometry bank, as in "realistic", widened by +-1 nt offset jitter and an
+extra 20-24 nt short-read tail, no frame bias; \code{noisy_geometry = "legacy_SRR12651187"} restores the
+former flat spread of the single-library SRR12651187 table), strong codon-level noise (doubled residual field, footprint GC bias, zero mask), high gene
 dispersion, UTR background (contamination-like reads outside the CDS), spikes, multimapping and PCR duplicates,
 and gene architectures with more uORFs. Where each preset falls relative to real human libraries:
 \code{docs/PRESETS.md}.

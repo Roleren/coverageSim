@@ -1,5 +1,12 @@
 # coverageSim (development version)
 
+* "noisy" preset on the geometry bank (Carina, 2026-12-02): `simulation_preset("noisy")` now draws read geometry from
+  `rfp_geometry_bank()` like "realistic" (one real library per simulated study) and widens each drawn library:
+  +-1 nt offset jitter (20% to each neighbouring offset) and 8% extra 20-24 nt reads at the library's most likely
+  offset (`fragment_geometry$geometry_bank$widen`, `widen_geometry()`, `noisy_geometry_widen()`). The former
+  geometry (legacy SRR12651187 table with a flat offset spread) is opt-in:
+  `simulation_preset("noisy", noisy_geometry = "legacy_SRR12651187")`. docs/PRESETS.md.
+
 * Read geometry bank (Håkon 2026-12-02): `rfp_geometry_bank()` holds the per-library read-length shares and
   A-site offsets (frame leakage as offsets -1/+1) of 497 public human Ribo-seq libraries from 266 studies (CDS
   reads after each library's own P-site shift, from the stored collection frame table;

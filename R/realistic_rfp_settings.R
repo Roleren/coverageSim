@@ -85,11 +85,12 @@ rfp_geometry_bank <- function() {
   readRDS(path)
 }
 
-# Validate fragment_geometry$geometry_bank: NULL (off) or list(table, unit = "study"/"library", seed).
+# Validate fragment_geometry$geometry_bank: NULL (off) or list(table, unit = "study"/"library", seed, widen),
+# widen = NULL (bank geometry as is) or list(offset_jitter, short_share, short_lengths) for widen_geometry().
 normalize_geometry_bank <- function(bank) {
   if (is.null(bank)) return(NULL)
   if (!is.list(bank) || is.data.frame(bank)) stop("fragment_geometry$geometry_bank must be a list with a table")
-  unknown <- setdiff(names(bank), c("table", "unit", "seed"))
+  unknown <- setdiff(names(bank), c("table", "unit", "seed", "widen"))
   if (length(unknown)) stop("Unknown fragment_geometry$geometry_bank field(s): ", paste(unknown, collapse = ", "))
   tab <- bank$table
   if (is.character(tab)) tab <- readRDS(tab)$bank
@@ -101,7 +102,68 @@ normalize_geometry_bank <- function(bank) {
   unit <- if (is.null(bank$unit)) "study" else bank$unit
   if (!unit %in% c("study", "library")) stop("fragment_geometry$geometry_bank$unit must be 'study' or 'library'")
   seed <- if (is.null(bank$seed)) 1L else as.integer(bank$seed)
-  list(table = tab[, ..need], unit = unit, seed = seed)
+  list(table = tab[, ..need], unit = unit, seed = seed, widen = normalize_geometry_widen(bank$widen))
+}
+
+# Validate the widening of bank geometries (noisy preset): NULL (off) or offset_jitter in [0, 1/3], short_share in
+# [0, 1), short_lengths positive integers.
+normalize_geometry_widen <- function(widen) {
+  if (is.null(widen)) return(NULL)
+  if (!is.list(widen)) stop("fragment_geometry$geometry_bank$widen must be NULL or a list")
+  unknown <- setdiff(names(widen), c("offset_jitter", "short_share", "short_lengths"))
+  if (length(unknown)) stop("Unknown fragment_geometry$geometry_bank$widen field(s): ", paste(unknown, collapse = ", "))
+  w <- utils::modifyList(list(offset_jitter = 0, short_share = 0, short_lengths = 20:24), widen)
+  if (!is.numeric(w$offset_jitter) || length(w$offset_jitter) != 1L || is.na(w$offset_jitter) ||
+      w$offset_jitter < 0 || w$offset_jitter > 1 / 3) {
+    stop("fragment_geometry$geometry_bank$widen$offset_jitter must be one number in [0, 1/3]")
+  }
+  if (!is.numeric(w$short_share) || length(w$short_share) != 1L || is.na(w$short_share) ||
+      w$short_share < 0 || w$short_share >= 1) {
+    stop("fragment_geometry$geometry_bank$widen$short_share must be one number in [0, 1)")
+  }
+  if (!is.numeric(w$short_lengths) || !length(w$short_lengths) || anyNA(w$short_lengths) ||
+      any(w$short_lengths < 1) || any(w$short_lengths != as.integer(w$short_lengths))) {
+    stop("fragment_geometry$geometry_bank$widen$short_lengths must be positive integers")
+  }
+  w$short_lengths <- sort(unique(as.integer(w$short_lengths)))
+  w
+}
+
+# Widen one library geometry (noisy preset): +-1 nt offset jitter (a share `offset_jitter` of every length / offset
+# cell moves to offset - 1 and the same share to offset + 1; length shares are kept), then a short-read tail:
+# `short_share` of all reads spread evenly over `short_lengths`, each at the library's most likely offset with the
+# same +-1 jitter (short footprints keep the 5' end of the full footprint, so their A-site offset is that of the
+# full-length reads). Offsets stay inside [0, fragment_length).
+widen_geometry <- function(distribution, offset_jitter = 0.2, short_share = 0.08, short_lengths = 20:24) {
+  d <- data.table::as.data.table(distribution)[, .(fragment_length = as.integer(fragment_length),
+                                                    site_offset = as.integer(site_offset), probability)]
+  j <- offset_jitter
+  jit <- function(x) {
+    x <- rbind(x[, .(fragment_length, site_offset, probability = probability * (1 - 2 * j))],
+               x[, .(fragment_length, site_offset = site_offset - 1L, probability = probability * j)],
+               x[, .(fragment_length, site_offset = site_offset + 1L, probability = probability * j)])
+    x <- x[site_offset >= 0L & site_offset < fragment_length & probability > 0]
+    x[, .(probability = sum(probability)), by = .(fragment_length, site_offset)]
+  }
+  lshare <- d[, .(share = sum(probability)), by = fragment_length]
+  out <- jit(d)
+  # renormalise within length so the jitter keeps each length's share (edge offsets can fall off)
+  out[, probability := probability / sum(probability), by = fragment_length]
+  out[lshare, probability := probability * i.share, on = "fragment_length"]
+  out[, probability := probability / sum(probability) * (1 - short_share)]
+  if (short_share > 0) {
+    mode_offset <- d[, .(p = sum(probability)), by = site_offset][which.max(p), site_offset]
+    short <- jit(data.table::data.table(fragment_length = short_lengths, site_offset = mode_offset,
+                                        probability = short_share / length(short_lengths)))
+    short[, probability := probability / sum(probability), by = fragment_length]
+    short[, probability := probability * short_share / length(short_lengths)]
+    out <- rbind(out[!fragment_length %in% short_lengths], short,
+                 out[fragment_length %in% short_lengths])[, .(probability = sum(probability)),
+                                                          by = .(fragment_length, site_offset)]
+  }
+  out[, probability := probability / sum(probability)]
+  data.table::setorder(out, fragment_length, site_offset)
+  out[]
 }
 
 # The bank library a simulated library gets: deterministic from the study / library names and the seed, so it
@@ -127,6 +189,10 @@ geometry_for_library <- function(fragment_geometry, library, study = "study1") {
   rows <- bank$table$run == run_id
   g <- fragment_geometry
   g$distribution <- bank$table[rows, .(fragment_length, site_offset, probability)]
+  if (!is.null(bank$widen)) {
+    g$distribution <- widen_geometry(g$distribution, bank$widen$offset_jitter, bank$widen$short_share,
+                                     bank$widen$short_lengths)
+  }
   g["geometry_bank"] <- list(NULL)
   attr(g, "bank_run") <- run_id
   attr(g, "bank_study") <- bank$table$study[rows][1]
