@@ -74,6 +74,13 @@ per codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDAT
 | zero codons at 1-3 / 3-10 / 10-30 reads per codon | 0.27 / 0.047 / 0.027 | 0.38 / 0.15 / 0.071 | 0.42 / 0.23 / 0.099 |
 | gene-level shared frame sd (t64 metric) | 0.013 | 0.085 | 0.06-0.15 |
 
+Per-nucleotide Dirichlet vs library factor (review 2026-12-02: does `library_alpha` double-count replicate noise with
+`dmn_alpha_scale`?). Same setup, deep, `dmn_alpha_scale` 6 (v3) / 12 / 24: replicate rho at 1 codon 0.046 / 0.043 /
+0.039, at 5 codons 0.031 / 0.030 / 0.028, at 30 codons 0.011 / 0.010 / 0.008 (real 0.060 / 0.028 / 0.006); zero
+codons at 10-30 reads per codon 0.071 / 0.065 / 0.053 (real 0.099). Less per-nucleotide noise fixes the pooled excess
+only partly and moves the 1-codon rho and the zeros away from real data, so `realistic_v3` keeps 6. The pooled excess
+is more likely codon-shared noise that real libraries lack at 30 codons; revisit with the study-specific alpha.
+
 Remaining gap: zeros at >= 10 reads per codon. In real data 27-48% of those are non-unique P-site 28-mers, which a
 random simulated genome does not have (0 masked positions here); use `mappability_options("track", ...)` with a
 real-genome track, or a genome with paralogs, to add them. Frame sd 0.08 gave only 0.046 after fragment geometry,
