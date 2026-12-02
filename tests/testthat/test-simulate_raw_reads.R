@@ -520,3 +520,36 @@ test_that("pre-trimmed uploads keep the truth positions on the cut reads", {
                                             truth$insert_end[main]))
   expect_identical(substr(reads$sequence[main], 1L, truth$insert_end_read[main]), unname(insert))
 })
+
+test_that("untemplated 5' bases can mix nucleotides", {
+  protocol <- raw_read_protocol("custom", add5 = list(base = c(G = 0.6, C = 0.3, A = 0.1),
+                                                      length_prob = c("0" = 0.3, "1" = 0.5, "2" = 0.2)))
+  sim <- raw_simulate_test(protocol, quality = "perfect")
+  truth <- sim$truth
+  expect_setequal(nchar(truth$add5), 0:2)
+  expect_true(all(grepl("^[GCA]*$", truth$add5)))
+  bases <- table(unlist(strsplit(truth$add5, "")))
+  expect_gt(bases[["G"]] / sum(bases), 0.5)
+  expect_gt(bases[["C"]] / sum(bases), 0.2)
+  expect_identical(substr(sim$reads$sequence, 1L, nchar(truth$add5)), truth$add5)
+  expect_identical(truth$insert_start_read, nchar(truth$add5) + 1L)
+  expect_error(raw_read_protocol("custom", add5 = list(base = c(G = 1, U = 1), length_prob = c("1" = 1))),
+               "named by nucleotide")
+  expect_output(print(protocol), "G/C/Ax0/1/2")
+})
+
+test_that("libraries mix into one FASTQ with their truth", {
+  transcripts <- raw_test_transcripts()
+  one <- simulate_raw_reads(transcripts, n_reads = 400, protocol = "illumina_truseq",
+                            out_prefix = tempfile("mix_a_"), read_length = 50, seed = 1)
+  two <- simulate_raw_reads(transcripts, n_reads = 600, protocol = "mcglincy2017",
+                            out_prefix = tempfile("mix_b_"), read_length = 36, seed = 2)
+  files <- raw_reads_mix(list(plain = one, umi = two), tempfile("mix_"), seed = 3)
+  truth <- raw_truth_strings(files[["truth"]])
+  reads <- raw_read_fastq(files[["fastq"]])
+  expect_identical(reads$read_id, truth$read_id)
+  expect_identical(as.vector(table(truth$component)[c("plain", "umi")]), c(400L, 600L))
+  expect_setequal(nchar(reads$sequence), c(36L, 50L))
+  expect_true(all(nchar(reads$sequence[truth$component == "umi"]) == 36L))
+  expect_false(identical(truth$component, sort(truth$component)))
+})

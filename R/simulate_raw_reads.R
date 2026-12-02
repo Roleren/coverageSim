@@ -136,6 +136,9 @@ raw_read_presets <- function() {
 #'   equal.
 #' @param add5 untemplated 5' bases: \code{list(base = "G", length_prob =
 #'   c("0" = 0.2, "1" = 0.5, "2" = 0.3))} (names are lengths), or NULL.
+#'   \code{base} may also be weights named by nucleotide, e.g. \code{c(G = 0.55,
+#'   C = 0.33, A = 0.12)}, to draw every added base on its own (mixed reverse
+#'   transcriptase additions).
 #' @param add3 one untemplated 3' base: \code{list(bases = c(A = 0.5, G = 0.5),
 #'   rate = 1)}, or NULL.
 #' @param polya poly(A) tail length range \code{c(min, max)} (uniform), or NULL.
@@ -245,7 +248,14 @@ validate_raw_read_protocol <- function(protocol) {
   add5 <- protocol$add5
   if (!is.null(add5)) {
     lengths <- suppressWarnings(as.integer(names(add5$length_prob)))
-    if (!dna(add5$base) || nchar(add5$base) != 1L || length(lengths) == 0L ||
+    weighted <- !is.null(names(add5$base))
+    if (weighted && (!is.numeric(add5$base) || !dna(names(add5$base)) ||
+                     any(nchar(names(add5$base)) != 1L) || anyNA(add5$base) ||
+                     any(add5$base < 0) || sum(add5$base) <= 0)) {
+      stop("add5 base weights must be named by nucleotide")
+    }
+    if ((!weighted && (!dna(add5$base) || length(add5$base) != 1L || nchar(add5$base) != 1L)) ||
+        length(lengths) == 0L ||
         anyNA(lengths) || any(lengths < 0L) || any(add5$length_prob < 0) ||
         sum(add5$length_prob) <= 0) {
       stop("add5 must be list(base = one nucleotide, length_prob = weights named by length)")
@@ -268,7 +278,7 @@ validate_raw_read_protocol <- function(protocol) {
 #' @export
 print.rawReadProtocol <- function(x, ...) {
   part <- function(label, value) if (nzchar(value)) paste0("[", label, " ", value, "]") else ""
-  add5 <- if (is.null(x$add5)) "" else paste0(x$add5$base, "x", paste(names(x$add5$length_prob), collapse = "/"))
+  add5 <- if (is.null(x$add5)) "" else paste0(raw_add5_label(x$add5), "x", paste(names(x$add5$length_prob), collapse = "/"))
   add3 <- if (is.null(x$add3)) "" else paste(names(x$add3$bases), collapse = "/")
   polya <- if (is.null(x$polya)) "" else paste0(x$polya[1], "-", x$polya[2])
   cat("Raw read layout '", x$name, "' (", if (is.null(x$method)) "no chemistry table" else x$method, ")\n  ",
@@ -617,9 +627,26 @@ raw_pick_barcode <- function(n, barcodes, prob) {
   barcodes[sample.int(length(barcodes), n, replace = TRUE, prob = prob)]
 }
 
+raw_add5_label <- function(add5) {
+  if (is.null(names(add5$base))) add5$base else paste(names(add5$base), collapse = "/")
+}
+
 raw_added_five <- function(n, add5) {
   if (is.null(add5)) return("")
   lengths <- as.integer(names(add5$length_prob))
+  if (!is.null(names(add5$base))) {
+    # every added base drawn on its own from the weights
+    drawn <- if (length(lengths) == 1L) rep.int(lengths, n) else {
+      lengths[sample.int(length(lengths), n, replace = TRUE, prob = add5$length_prob)]
+    }
+    if (sum(drawn) == 0L) return(rep.int("", n))
+    bases <- names(add5$base)[sample.int(length(add5$base), sum(drawn), replace = TRUE, prob = add5$base)]
+    out <- rep.int("", n)
+    used <- drawn > 0L
+    out[used] <- vapply(split(bases, rep.int(which(used), drawn[used])), paste, character(1),
+                        collapse = "", USE.NAMES = FALSE)
+    return(out)
+  }
   bases <- strrep(add5$base, lengths)
   if (length(bases) == 1L) return(bases)
   bases[sample.int(length(bases), n, replace = TRUE, prob = add5$length_prob)]
@@ -1008,7 +1035,7 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
   composition <- data.table::data.table(source = labels[active], reads = counts[active])[
     , list(reads = sum(reads)), by = source][match(composition_order, source)]
   describe_add5 <- if (is.null(protocol$add5)) "" else {
-    paste0(protocol$add5$base, ":", paste0(names(protocol$add5$length_prob), "=",
+    paste0(raw_add5_label(protocol$add5), ":", paste0(names(protocol$add5$length_prob), "=",
                                           signif(protocol$add5$length_prob / sum(protocol$add5$length_prob), 3),
                                           collapse = ";"))
   }

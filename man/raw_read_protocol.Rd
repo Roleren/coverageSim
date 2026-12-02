@@ -51,7 +51,10 @@ lane), optionally named with the sampling probabilities as values of
 equal.}
 
 \item{add5}{untemplated 5' bases: \code{list(base = "G", length_prob =
-c("0" = 0.2, "1" = 0.5, "2" = 0.3))} (names are lengths), or NULL.}
+c("0" = 0.2, "1" = 0.5, "2" = 0.3))} (names are lengths), or NULL.
+\code{base} may also be weights named by nucleotide, e.g. \code{c(G = 0.55,
+C = 0.33, A = 0.12)}, to draw every added base on its own (mixed reverse
+transcriptase additions).}
 
 \item{add3}{one untemplated 3' base: \code{list(bases = c(A = 0.5, G = 0.5),
 rate = 1)}, or NULL.}

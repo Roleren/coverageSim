@@ -77,3 +77,45 @@ raw_reads_pretrim <- function(out, out_prefix, keep3 = c("umi", "polya", "none")
   data.table::fwrite(truth, files[["truth"]])
   invisible(files)
 }
+
+#' Mix simulated libraries into one FASTQ
+#'
+#' Pools read 1 of several \code{\link{simulate_raw_reads}} libraries in random
+#' order, as a lane or an upload that holds more than one layout, barcode set
+#' or read length. The truth table gets a \code{component} column (the library
+#' name); truth columns missing from a library are left empty.
+#'
+#' @param outs list of return values of \code{\link{simulate_raw_reads}},
+#'   optionally named (names become \code{component}, default the library).
+#' @param out_prefix output path without extension.
+#' @param seed random seed of the order, or NULL to leave the random state.
+#' @return invisibly the paths of the FASTQ and truth files.
+#' @export
+raw_reads_mix <- function(outs, out_prefix, seed = NULL) {
+  if (!is.list(outs) || length(outs) < 2L) stop("outs must list at least two libraries")
+  labels <- names(outs)
+  if (is.null(labels)) labels <- vapply(outs, function(x) x$summary$library, character(1))
+  if (anyDuplicated(labels)) stop("libraries need distinct names")
+  text <- c("umi5", "barcode5", "add5", "add3", "umi3", "barcode3", "seqname")
+  parts <- lapply(seq_along(outs), function(i) {
+    out <- outs[[i]]
+    lines <- readLines(out$files[grep("^fastq", names(out$files))][1])
+    truth <- data.table::fread(out$files[["truth"]], na.strings = "NA",
+                               colClasses = list(character = text))
+    if (length(lines) != 4L * nrow(truth)) stop("FASTQ and truth table differ in read count")
+    truth[, component := labels[i]]
+    list(records = matrix(lines, nrow = 4L), truth = truth)
+  })
+  records <- do.call(cbind, lapply(parts, `[[`, "records"))
+  truth <- data.table::rbindlist(lapply(parts, `[[`, "truth"), use.names = TRUE, fill = TRUE)
+  if (anyDuplicated(truth$read_id)) stop("read ids repeat across libraries; use distinct library names")
+  if (!is.null(seed)) set.seed(seed)
+  order <- sample.int(nrow(truth))
+  dir.create(dirname(out_prefix), recursive = TRUE, showWarnings = FALSE)
+  files <- c(fastq = paste0(out_prefix, ".fastq.gz"), truth = paste0(out_prefix, "_truth.csv.gz"))
+  connection <- gzfile(files[["fastq"]], "w")
+  writeLines(as.vector(records[, order]), connection)
+  close(connection)
+  data.table::fwrite(truth[order], files[["truth"]])
+  invisible(files)
+}
