@@ -41,8 +41,8 @@ raw_release_buffer_cpp <- function(buffer) {
     invisible(.Call(`_coverageSim_raw_release_buffer_cpp`, buffer))
 }
 
-raw_read_records_cpp <- function(model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse) {
-    .Call(`_coverageSim_raw_read_records_cpp`, model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse)
+raw_read_records_cpp <- function(model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse, dark) {
+    .Call(`_coverageSim_raw_read_records_cpp`, model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse, dark)
 }
 
 raw_shift_ends_cpp <- function(codes, offset, width, seq_idx, start, end, inner5, outer5, inner3, outer3, max_shift, min_length, copy_rank, shift_key) {

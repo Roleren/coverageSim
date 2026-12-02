@@ -21,7 +21,10 @@ raw_read_protocol(
   linker,
   adapter3,
   adapter5,
-  index = "ATCACG"
+  index = "ATCACG",
+  umi5b,
+  spacer3,
+  barcode_error_rate
 )
 
 raw_read_protocols()
@@ -35,7 +38,9 @@ raw_read_protocols()
 \code{\link{method_end_bias}}: "circularization", "dual_ligation",
 "template_switching", "ribolace" or NULL (none).}
 
-\item{umi5, umi3}{number of random nucleotides before / after the insert.}
+\item{umi5, umi3}{number of random nucleotides before / after the insert, or
+an IUPAC pattern such as "NNNNBBNNNBBB" (one code per position) for a
+structured UMI.}
 
 \item{barcode5, barcode3}{fixed barcode(s) before / after the insert: a
 character vector of equally long sequences (reads draw one each, a pooled
@@ -63,6 +68,18 @@ replaced by \code{index}.}
 complemented, as seen in read 2).}
 
 \item{index}{the i7 index written into \code{adapter3}.}
+
+\item{umi5b}{random nucleotides (number or IUPAC pattern) after
+\code{barcode5}, for split 5' UMIs such as 3N + barcode + 2N. Default 0.}
+
+\item{spacer3}{fixed sequence between the poly(A) tail and \code{umi3}, for
+layouts with a constant part before the 3' UMI (QIAseq, an RT primer).
+Trimming then cuts at the spacer. Default "".}
+
+\item{barcode_error_rate}{per-base substitution rate of \code{barcode5} and
+\code{barcode3} as written in the read (oligo synthesis / demultiplexing
+errors), on top of sequencing errors. The truth table keeps the true
+barcode and adds \code{barcode5_read} / \code{barcode3_read}. Default 0.}
 }
 \value{
 a list of class \code{rawReadProtocol}.
@@ -74,8 +91,9 @@ from a preset and override any field, or use \code{"custom"}.
 }
 \details{
 Read layout, 5' to 3': \code{umi5} random nt, \code{barcode5},
-\code{add5}, the insert, \code{add3}, poly(A) tail, \code{umi3} random nt,
-\code{barcode3}, \code{linker}, \code{adapter3}.
+\code{umi5b} random nt, \code{add5}, the insert, \code{add3}, poly(A)
+tail, \code{spacer3}, \code{umi3} random nt, \code{barcode3},
+\code{linker}, \code{adapter3}.
 
 Presets: \code{ingolia2012} (linker CTGTAGGCACCATCAAT), \code{mcglincy2017}
 (5' NN, 3' NNNNN + 5 nt sample barcode, then AGATCGGAAGAGCAC),
@@ -83,7 +101,10 @@ Presets: \code{ingolia2012} (linker CTGTAGGCACCATCAAT), \code{mcglincy2017}
 (TGGAATTCTCGG), \code{illumina_truseq} (AGATCGGAAGAG), \code{smarter}
 (template switching: 3 untemplated 5' G, poly(A) tail), \code{ottr} (7 nt 5'
 UMI, one untemplated 3' purine), \code{polya_cats} (poly(A) tailing, CATS
-like), \code{ribolace} (linker TCTCCTTGCATAATCACCAACC) and \code{custom}
+like), \code{ribolace} (linker TCTCCTTGCATAATCACCAACC), \code{qiaseq_mirna}
+(insert, fixed AACTGTAGGCACCATCAAT, 12 nt UMI), \code{dplex} (13 nt UMI, GGG,
+insert, A10CA10 RT primer), \code{inline_3n4bc2n} (3N, 4 nt barcode, 2N),
+\code{circligase_umi5} (7 nt degenerate UMI, TACG, 3 nt) and \code{custom}
 (nothing but a TruSeq adapter). The circularization presets get the
 untemplated 5' base of that chemistry from the shipped table (see
 \code{\link{method_end_bias}}; T on about 10 percent of reads) unless

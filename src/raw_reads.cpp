@@ -224,7 +224,7 @@ Rcpp::List raw_read_records_cpp(SEXP model_ptr, SEXP buffer_ptr, std::string id_
                                 int id_width, int first, int n, Rcpp::List pieces,
                                 Rcpp::IntegerVector polya, Rcpp::CharacterVector linker_arg,
                                 Rcpp::CharacterVector adapter_arg, Rcpp::List references,
-                                Rcpp::List inserts, bool reverse) {
+                                Rcpp::List inserts, bool reverse, Rcpp::IntegerVector dark) {
   auto& model = *Rcpp::XPtr<RawReadModel>(model_ptr);
   const RawReadId ids(id_prefix, id_width);
   const Bases linker = bases_from_string(STRING_ELT(linker_arg, 0));
@@ -258,6 +258,9 @@ Rcpp::List raw_read_records_cpp(SEXP model_ptr, SEXP buffer_ptr, std::string id_
   const double* offset = REAL(VECTOR_ELT(inserts, 2));
   const int* left = INTEGER(VECTOR_ELT(inserts, 3));
   const int* right = INTEGER(VECTOR_ELT(inserts, 4));
+  // First dark (all-G) cycle per read, 1-based; 0 = none. One value is shared.
+  const int* dark_cycle = INTEGER(dark);
+  const bool one_dark = dark.size() == 1;
   double sum_errors = 0;
   for (R_xlen_t i = 0; i < n; ++i) {
     *out++ = '@';
@@ -308,6 +311,10 @@ Rcpp::List raw_read_records_cpp(SEXP model_ptr, SEXP buffer_ptr, std::string id_
     append_bases(out, remaining, adapter, false);
     std::memset(out, model.profile == 1 ? 'G' : 'A', remaining);
     out += remaining;
+    const int dark_from = dark_cycle[one_dark ? 0 : i];
+    if (dark_from > 0 && dark_from <= model.length) {
+      std::memset(sequence + dark_from - 1, 'G', model.length - dark_from + 1);
+    }
     *out++ = '\n';
     *out++ = '+';
     *out++ = '\n';

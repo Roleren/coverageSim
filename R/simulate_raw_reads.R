@@ -59,6 +59,27 @@ raw_read_presets <- function() {
       adapter3 = RAW_READ_TRUSEQ_R1, adapter5 = RAW_READ_TRUSEQ_R2,
       source = paste("RiboLace / LACE-seq (Immagina): linker TCTCCTTGCATAATCACCAACC as in the",
                      "massiveNGSpipe adapter list; UMIs of the kit are not modelled (set umi5/umi3)")),
+    qiaseq_mirna = list(
+      method = "dual_ligation", spacer3 = "AACTGTAGGCACCATCAAT", umi3 = 12L,
+      adapter3 = RAW_READ_TRUSEQ_R1, adapter5 = RAW_READ_SMALLRNA_R2,
+      source = paste("QIAseq miRNA (Qiagen): insert + fixed AACTGTAGGCACCATCAAT + 12 nt UMI +",
+                     "AGATCGGAAGAGC; read 2 starts with the UMI (checked on SRR32369676)")),
+    dplex = list(
+      method = "template_switching", umi5 = 13L, add5 = list(base = "G", length_prob = c("3" = 1)),
+      spacer3 = "AAAAAAAAAACAAAAAAAAAA",
+      adapter3 = RAW_READ_TRUSEQ_R1, adapter5 = RAW_READ_TRUSEQ_R2,
+      source = paste("D-Plex (Diagenode) / SMARTer with UMI: 12 nt UMI + 1 nt + GGG (template",
+                     "switch), insert, RT primer A10CA10, TruSeq (checked on SRR16299922, SRR14667090)")),
+    inline_3n4bc2n = list(
+      method = "dual_ligation", umi5 = 3L, barcode5 = "GGCG", umi5b = 2L,
+      adapter3 = "AGATCGGAAGAGCGGTTCAGCAGGAATGCCGAG", adapter5 = RAW_READ_TRUSEQ_R2,
+      source = paste("5' in-line 3N + 4 nt sample barcode + 2N, adapter AGATCGGAAGAGCGG",
+                     "(checked on SRR21308237; set barcode5 for other samples)")),
+    circligase_umi5 = list(
+      method = "circularization", umi5 = "HHHHHHH", barcode5 = "TACG", umi5b = "HHH",
+      adapter3 = "GTGTCAGTCACTTCCAGCGG", adapter5 = RAW_READ_TRUSEQ_R2,
+      source = paste("CircLigase library with a degenerate 5' UMI: 7 nt (no G seen) + TACG +",
+                     "3 nt (no G), adapter GTGTCAGTCACTTCCAGCGG (checked on SRR11684382)")),
     custom = list(method = NULL, adapter3 = RAW_READ_TRUSEQ_R1, adapter5 = RAW_READ_TRUSEQ_R2,
                   source = "user defined")
   )
@@ -71,8 +92,9 @@ raw_read_presets <- function() {
 #' from a preset and override any field, or use \code{"custom"}.
 #'
 #' Read layout, 5' to 3': \code{umi5} random nt, \code{barcode5},
-#' \code{add5}, the insert, \code{add3}, poly(A) tail, \code{umi3} random nt,
-#' \code{barcode3}, \code{linker}, \code{adapter3}.
+#' \code{umi5b} random nt, \code{add5}, the insert, \code{add3}, poly(A)
+#' tail, \code{spacer3}, \code{umi3} random nt, \code{barcode3},
+#' \code{linker}, \code{adapter3}.
 #'
 #' Presets: \code{ingolia2012} (linker CTGTAGGCACCATCAAT), \code{mcglincy2017}
 #' (5' NN, 3' NNNNN + 5 nt sample barcode, then AGATCGGAAGAGCAC),
@@ -80,7 +102,10 @@ raw_read_presets <- function() {
 #' (TGGAATTCTCGG), \code{illumina_truseq} (AGATCGGAAGAG), \code{smarter}
 #' (template switching: 3 untemplated 5' G, poly(A) tail), \code{ottr} (7 nt 5'
 #' UMI, one untemplated 3' purine), \code{polya_cats} (poly(A) tailing, CATS
-#' like), \code{ribolace} (linker TCTCCTTGCATAATCACCAACC) and \code{custom}
+#' like), \code{ribolace} (linker TCTCCTTGCATAATCACCAACC), \code{qiaseq_mirna}
+#' (insert, fixed AACTGTAGGCACCATCAAT, 12 nt UMI), \code{dplex} (13 nt UMI, GGG,
+#' insert, A10CA10 RT primer), \code{inline_3n4bc2n} (3N, 4 nt barcode, 2N),
+#' \code{circligase_umi5} (7 nt degenerate UMI, TACG, 3 nt) and \code{custom}
 #' (nothing but a TruSeq adapter). The circularization presets get the
 #' untemplated 5' base of that chemistry from the shipped table (see
 #' \code{\link{method_end_bias}}; T on about 10 percent of reads) unless
@@ -91,7 +116,18 @@ raw_read_presets <- function() {
 #' @param method library chemistry for the terminal end tables of
 #'   \code{\link{method_end_bias}}: "circularization", "dual_ligation",
 #'   "template_switching", "ribolace" or NULL (none).
-#' @param umi5,umi3 number of random nucleotides before / after the insert.
+#' @param umi5,umi3 number of random nucleotides before / after the insert, or
+#'   an IUPAC pattern such as "NNNNBBNNNBBB" (one code per position) for a
+#'   structured UMI.
+#' @param umi5b random nucleotides (number or IUPAC pattern) after
+#'   \code{barcode5}, for split 5' UMIs such as 3N + barcode + 2N. Default 0.
+#' @param spacer3 fixed sequence between the poly(A) tail and \code{umi3}, for
+#'   layouts with a constant part before the 3' UMI (QIAseq, an RT primer).
+#'   Trimming then cuts at the spacer. Default "".
+#' @param barcode_error_rate per-base substitution rate of \code{barcode5} and
+#'   \code{barcode3} as written in the read (oligo synthesis / demultiplexing
+#'   errors), on top of sequencing errors. The truth table keeps the true
+#'   barcode and adds \code{barcode5_read} / \code{barcode3_read}. Default 0.
 #' @param barcode5,barcode3 fixed barcode(s) before / after the insert: a
 #'   character vector of equally long sequences (reads draw one each, a pooled
 #'   lane), optionally named with the sampling probabilities as values of
@@ -120,14 +156,16 @@ raw_read_presets <- function() {
 raw_read_protocol <- function(preset = "custom", name = preset, method, umi5, umi3,
                               barcode5, barcode3, barcode5_prob = NULL,
                               barcode3_prob = NULL, add5, add3, polya, linker,
-                              adapter3, adapter5, index = "ATCACG") {
+                              adapter3, adapter5, index = "ATCACG", umi5b, spacer3,
+                              barcode_error_rate) {
   presets <- raw_read_presets()
   if (length(preset) != 1L || !preset %in% names(presets)) {
     stop("preset must be one of: ", paste(names(presets), collapse = ", "))
   }
   protocol <- utils::modifyList(
     list(method = NULL, umi5 = 0L, umi3 = 0L, barcode5 = "", barcode3 = "",
-         add5 = NULL, add3 = NULL, polya = NULL, linker = ""),
+         add5 = NULL, add3 = NULL, polya = NULL, linker = "", umi5b = 0L, spacer3 = "",
+         barcode_error_rate = 0),
     presets[[preset]])
   given_add5 <- !missing(add5)
   if (!missing(method)) protocol["method"] <- list(method)
@@ -141,6 +179,9 @@ raw_read_protocol <- function(preset = "custom", name = preset, method, umi5, um
   if (!missing(linker)) protocol$linker <- linker
   if (!missing(adapter3)) protocol$adapter3 <- adapter3
   if (!missing(adapter5)) protocol$adapter5 <- adapter5
+  if (!missing(umi5b)) protocol$umi5b <- umi5b
+  if (!missing(spacer3)) protocol$spacer3 <- spacer3
+  if (!missing(barcode_error_rate)) protocol$barcode_error_rate <- barcode_error_rate
   if (!given_add5 && is.null(protocol$add5) &&
       (identical(protocol$method, "circularization") || identical(protocol$method, "ribolace"))) {
     added <- method_end_bias(protocol$method, nuclease = NULL, added_base = TRUE)$added_base
@@ -155,15 +196,28 @@ raw_read_protocol <- function(preset = "custom", name = preset, method, umi5, um
   protocol$barcode5_prob <- barcode5_prob
   protocol$barcode3_prob <- barcode3_prob
   protocol$adapter3 <- sub("[index]", index, protocol$adapter3, fixed = TRUE)
-  protocol$umi5 <- as.integer(protocol$umi5)
-  protocol$umi3 <- as.integer(protocol$umi3)
+  # A UMI given as an IUPAC pattern keeps its length in umi5 / umi3 / umi5b and
+  # the pattern in <field>_pattern; plain numbers leave the pattern NULL.
+  for (field in c("umi5", "umi3", "umi5b")) {
+    value <- protocol[[field]]
+    pattern <- NULL
+    if (is.character(value)) {
+      if (length(value) != 1L || is.na(value) || !grepl("^[ACGTRYSWKMBDHVN]*$", value)) {
+        stop(field, " must be a whole number or one IUPAC pattern")
+      }
+      pattern <- if (nzchar(value)) value
+      value <- nchar(value)
+    }
+    protocol[[field]] <- as.integer(value)
+    protocol[paste0(field, "_pattern")] <- list(pattern)
+  }
   validate_raw_read_protocol(protocol)
   structure(protocol, class = "rawReadProtocol")
 }
 
 validate_raw_read_protocol <- function(protocol) {
   dna <- function(x) is.character(x) && !anyNA(x) && all(grepl("^[ACGTN]*$", x))
-  for (field in c("umi5", "umi3")) {
+  for (field in c("umi5", "umi3", "umi5b")) {
     value <- protocol[[field]]
     if (length(value) != 1L || is.na(value) || value < 0L) {
       stop(field, " must be one non-negative whole number")
@@ -179,7 +233,11 @@ validate_raw_read_protocol <- function(protocol) {
       stop(field, "_prob must give one non-negative weight per barcode")
     }
   }
-  for (field in c("linker", "adapter3", "adapter5")) {
+  rate <- protocol$barcode_error_rate
+  if (!is.numeric(rate) || length(rate) != 1L || is.na(rate) || rate < 0 || rate > 1) {
+    stop("barcode_error_rate must be in [0, 1]")
+  }
+  for (field in c("linker", "adapter3", "adapter5", "spacer3")) {
     if (!dna(protocol[[field]]) || length(protocol[[field]]) != 1L) {
       stop(field, " must be one DNA sequence")
     }
@@ -215,8 +273,10 @@ print.rawReadProtocol <- function(x, ...) {
   polya <- if (is.null(x$polya)) "" else paste0(x$polya[1], "-", x$polya[2])
   cat("Raw read layout '", x$name, "' (", if (is.null(x$method)) "no chemistry table" else x$method, ")\n  ",
       part("UMI", if (x$umi5 > 0L) paste0("N", x$umi5) else ""),
-      part("barcode", paste(x$barcode5, collapse = "|")), part("+5'", add5),
+      part("barcode", paste(x$barcode5, collapse = "|")),
+      part("UMI", if (isTRUE(x$umi5b > 0L)) paste0("N", x$umi5b) else ""), part("+5'", add5),
       "[insert]", part("+3'", add3), part("polyA", polya),
+      part("spacer", if (is.null(x$spacer3)) "" else x$spacer3),
       part("UMI", if (x$umi3 > 0L) paste0("N", x$umi3) else ""),
       part("barcode", paste(x$barcode3, collapse = "|")), part("linker", x$linker),
       "[adapter ", substr(x$adapter3, 1, 20), "...]\n", sep = "")
@@ -266,11 +326,17 @@ raw_read_trim_settings <- function(protocol, adapter_length = 20L) {
   }
   fixed_add3 <- if (!is.null(protocol$add3) && protocol$add3$rate == 1) 1L else 0L
   polya <- !is.null(protocol$polya) && protocol$polya[1] > 0
-  adapter <- if (polya) strrep("A", max(6L, min(10L, protocol$polya[1]))) else {
+  spacer <- !is.null(protocol$spacer3) && nzchar(protocol$spacer3)
+  adapter <- if (polya) strrep("A", max(6L, min(10L, protocol$polya[1]))) else if (spacer) {
+    substr(paste0(protocol$spacer3, strrep("N", protocol$umi3), protocol$barcode3[1],
+                  protocol$linker, protocol$adapter3), 1L, adapter_length)
+  } else {
     substr(paste0(protocol$linker, protocol$adapter3), 1L, adapter_length)
   }
-  front <- protocol$umi5 + nchar(protocol$barcode5[1]) + fixed_add5
-  tail <- protocol$umi3 + nchar(protocol$barcode3[1]) + fixed_add3
+  umi5b <- if (is.null(protocol$umi5b)) 0L else protocol$umi5b
+  front <- protocol$umi5 + nchar(protocol$barcode5[1]) + umi5b + fixed_add5
+  # cutting at a spacer also removes the 3' UMI and barcode behind it
+  tail <- if (spacer) fixed_add3 else protocol$umi3 + nchar(protocol$barcode3[1]) + fixed_add3
   common <- "--disable_quality_filtering --disable_length_filtering --disable_trim_poly_g"
   list(adapter = adapter, trim_front = front, trim_tail = tail, polya = polya,
        fastp = c(pass1 = paste("--adapter_sequence", adapter, "--trim_front1", front, common),
@@ -514,6 +580,38 @@ raw_random_kmers <- function(n, k) {
   kmers[sample.int(length(kmers), n, replace = TRUE)]
 }
 
+RAW_READ_IUPAC <- list(A = "A", C = "C", G = "G", T = "T", R = c("A", "G"), Y = c("C", "T"),
+                       S = c("C", "G"), W = c("A", "T"), K = c("G", "T"), M = c("A", "C"),
+                       B = c("C", "G", "T"), D = c("A", "G", "T"), H = c("A", "C", "T"),
+                       V = c("A", "C", "G"), N = c("A", "C", "G", "T"))
+
+# Random UMIs: k uniform nucleotides, or one IUPAC code per position.
+raw_random_umi <- function(n, k, pattern = NULL) {
+  if (is.null(pattern)) return(raw_random_kmers(n, k))
+  if (n == 0L) return(character())
+  columns <- lapply(strsplit(pattern, "")[[1]], function(code) {
+    choices <- RAW_READ_IUPAC[[code]]
+    if (length(choices) == 1L) choices else choices[sample.int(length(choices), n, replace = TRUE)]
+  })
+  do.call(paste0, columns)
+}
+
+# Substitutions in barcodes as written into the read (truth keeps the true one).
+raw_barcode_errors <- function(barcodes, n, rate) {
+  barcodes <- rep_len(barcodes, n)
+  if (rate <= 0 || !any(nzchar(barcodes))) return(barcodes)
+  chars <- strsplit(barcodes, "")
+  width <- lengths(chars)
+  flat <- unlist(chars, use.names = FALSE)
+  hit <- which(stats::runif(length(flat)) < rate)
+  hit <- hit[flat[hit] %in% c("A", "C", "G", "T")]
+  if (length(hit)) {
+    old <- match(flat[hit], c("A", "C", "G", "T"))
+    flat[hit] <- c("A", "C", "G", "T")[(old + sample.int(3L, length(hit), replace = TRUE) - 1L) %% 4L + 1L]
+  }
+  vapply(split(flat, rep.int(seq_len(n), width)), paste, character(1), collapse = "", USE.NAMES = FALSE)
+}
+
 raw_pick_barcode <- function(n, barcodes, prob) {
   if (length(barcodes) == 1L) return(barcodes)
   barcodes[sample.int(length(barcodes), n, replace = TRUE, prob = prob)]
@@ -629,6 +727,11 @@ raw_polya_lengths <- function(n, polya) {
 #' @param chunk_size reads built in memory at a time.
 #' @param compress write gzip files. On Unix-like systems, the build uses ISA-L
 #'   or libdeflate when detected by pkg-config, with zlib as the fallback.
+#' @param dark_cycle_rate share of reads whose read 1 turns into G from a
+#'   random cycle on (two-colour NextSeq / NovaSeq clusters that go dark),
+#'   default 0. The truth table then gets \code{dark_from} (first G cycle, 0 for
+#'   none).
+#' @param dark_cycle_min earliest cycle a dark run can start at, default 1.
 #' @param threads number of compression workers. The decompressed FASTQ and
 #'   truth files are identical across worker counts for the same seed and
 #'   chunk size.
@@ -654,7 +757,8 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
                                quality = c("novaseq", "hiseq", "perfect"),
                                error_rate = 0, expression_sd = 1.5,
                                library = basename(out_prefix), seed = NULL,
-                               chunk_size = 250000L, compress = TRUE, threads = 2L) {
+                               chunk_size = 250000L, compress = TRUE, threads = 2L,
+                               dark_cycle_rate = 0, dark_cycle_min = 1L) {
   quality <- match.arg(quality)
   if (is.character(protocol)) protocol <- raw_read_protocol(protocol)
   if (!inherits(protocol, "rawReadProtocol")) stop("protocol must be a raw_read_protocol()")
@@ -668,6 +772,19 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
   if (!is.numeric(error_rate) || length(error_rate) != 1L || error_rate < 0 || error_rate > 1) {
     stop("error_rate must be in [0, 1]")
   }
+  if (!is.numeric(dark_cycle_rate) || length(dark_cycle_rate) != 1L || is.na(dark_cycle_rate) ||
+      dark_cycle_rate < 0 || dark_cycle_rate > 1) {
+    stop("dark_cycle_rate must be in [0, 1]")
+  }
+  dark_cycle_min <- as.integer(dark_cycle_min)
+  if (length(dark_cycle_min) != 1L || is.na(dark_cycle_min) || dark_cycle_min < 1L ||
+      dark_cycle_min > read_length) {
+    stop("dark_cycle_min must be a cycle of the read")
+  }
+  # Layout extras of newer protocol fields; protocols built before they existed lack them.
+  umi5b_length <- if (is.null(protocol$umi5b)) 0L else protocol$umi5b
+  spacer3 <- if (is.null(protocol$spacer3)) "" else protocol$spacer3
+  barcode_error_rate <- if (is.null(protocol$barcode_error_rate)) 0 else protocol$barcode_error_rate
   fractions <- vapply(contaminants, function(x) as.numeric(x$fraction), numeric(1))
   if (length(contaminants) > 0L && (is.null(names(contaminants)) || any(fractions < 0))) {
     stop("contaminants must be a named list with non-negative fractions")
@@ -827,21 +944,38 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
     }
     remaining <- remaining - take
 
-    umi5 <- raw_random_kmers(size, protocol$umi5)
+    umi5 <- raw_random_umi(size, protocol$umi5, protocol$umi5_pattern)
     barcode5 <- raw_pick_barcode(size, protocol$barcode5, protocol$barcode5_prob)
     add5 <- raw_added_five(size, protocol$add5)
     add3 <- raw_added_three(size, protocol$add3)
     polya_len <- raw_polya_lengths(size, protocol$polya)
-    umi3 <- raw_random_kmers(size, protocol$umi3)
+    umi3 <- raw_random_umi(size, protocol$umi3, protocol$umi3_pattern)
     barcode3 <- raw_pick_barcode(size, protocol$barcode3, protocol$barcode3_prob)
-    pieces <- list(umi5, barcode5, add5, add3, umi3, barcode3)
+    # Newer, default-off elements draw after the original ones, so that layouts
+    # without them reproduce earlier output exactly.
+    umi5b <- raw_random_umi(size, umi5b_length, protocol$umi5b_pattern)
+    barcode5_read <- barcode5
+    barcode3_read <- barcode3
+    if (barcode_error_rate > 0) {
+      barcode5_read <- raw_barcode_errors(barcode5, size, barcode_error_rate)
+      barcode3_read <- raw_barcode_errors(barcode3, size, barcode_error_rate)
+    }
+    dark_from <- 0L
+    if (dark_cycle_rate > 0) {
+      dark_from <- dark_cycle_min + as.integer(floor(stats::runif(size) * (read_length - dark_cycle_min + 1L)))
+      dark_from[stats::runif(size) >= dark_cycle_rate] <- 0L
+    }
+    piece5 <- if (umi5b_length > 0L) paste0(barcode5_read, umi5b) else barcode5_read
+    piece3 <- if (nzchar(spacer3)) paste0(spacer3, umi3) else umi3
+    pieces <- list(umi5, piece5, add5, add3, piece3, barcode3_read)
     inserts <- list(reads$insert, reads$reference, reads$offset, reads$insert_start, reads$insert_end)
     made <- raw_read_records_cpp(model, buffer, id_prefix, id_width, first, size, pieces, polya_len,
-                                 protocol$linker, protocol$adapter3, references, inserts, FALSE)
+                                 protocol$linker, protocol$adapter3, references, inserts, FALSE,
+                                 dark_from)
     raw_write_fastq_cpp(writers[[1L]], buffer)
     if (paired) {
       raw_read_records_cpp(model, buffer, id_prefix, id_width, first, size, pieces, polya_len,
-                           protocol$linker, protocol$adapter5, references, inserts, TRUE)
+                           protocol$linker, protocol$adapter5, references, inserts, TRUE, 0L)
       raw_write_fastq_cpp(writers[[2L]], buffer)
     }
     truth <- list(
@@ -856,6 +990,12 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
       n_errors = made$n_errors, n_errors_insert = made$n_errors_insert,
       adapter = adapter,
       enzyme = enzyme_label, protocol = protocol_label)
+    if (umi5b_length > 0L) truth$umi5b <- umi5b
+    if (barcode_error_rate > 0) {
+      truth$barcode5_read <- barcode5_read
+      truth$barcode3_read <- barcode3_read
+    }
+    if (dark_cycle_rate > 0) truth$dark_from <- dark_from
     raw_write_truth_cpp(truth_writer, truth, id_prefix, id_width, first, size, separator, logical01)
     totals$errors <- totals$errors + made$errors
     totals$complete <- totals$complete + sum(truth$insert_complete)
@@ -892,6 +1032,10 @@ simulate_raw_reads <- function(sequences, fragments = NULL, n_reads = NULL,
     error_rate = totals$errors / (as.numeric(n) * read_length), quality = quality,
     seed = if (is.null(seed)) NA_integer_ else as.integer(seed),
     fastq = paste(fastq, collapse = ";"), truth = truth_file)
+  if (umi5b_length > 0L) summary$umi5b <- umi5b_length
+  if (nzchar(spacer3)) summary$spacer3 <- spacer3
+  if (barcode_error_rate > 0) summary$barcode_error_rate <- barcode_error_rate
+  if (dark_cycle_rate > 0) summary$dark_cycle_rate <- dark_cycle_rate
   data.table::fwrite(summary, summary_file)
   invisible(list(files = c(fastq = fastq, truth = truth_file, summary = summary_file),
                  summary = summary, trim = trim))

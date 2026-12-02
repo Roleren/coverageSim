@@ -341,3 +341,182 @@ test_that("native truth output preserves CSV quoting and ambiguous DNA", {
   expect_identical(substr(raw_read_fastq(out$files[["fastq2"]])$sequence, 1L, length(dna)),
                    as.character(Biostrings::reverseComplement(dna)))
 })
+
+# ---------------------------------------------------------------------------
+# Layout additions of 2026-12-02 (all default off)
+
+raw_truth_strings <- function(path) {
+  data.table::fread(path, na.strings = "NA", colClasses = list(character = c(
+    "umi5", "barcode5", "add5", "add3", "umi3", "barcode3", "seqname")))
+}
+
+test_that("layouts without the new elements reproduce the earlier output byte for byte", {
+  # md5 sums of output written by origin/master 2687392 with the same call
+  expected <- c(
+    mcglincy2017_1 = "dfa079a37e537c3da4ca17f4a4c4ebba",
+    mcglincy2017_2 = "26ae743e3fc3ff130a436cf0817439e4",
+    mcglincy2017_truth = "95ae1f2888626436122721b6ba103033",
+    smarter_1 = "302b617f21237936c31d7d40f6320a75",
+    smarter_2 = "17c1caf48552d39d63630785d42f3a60",
+    smarter_truth = "f9879ed7f6b05e73f515084b0fc526aa",
+    nextflex_small_rna_1 = "60a92bec267fd85ccb6e93acc25df2bf",
+    nextflex_small_rna_2 = "1fa29f28e712c521b47ff28444d4f473",
+    nextflex_small_rna_truth = "c2a7c5fe59a646e041bee815fc4962c3")
+  directory <- tempfile("rawreads_md5_")
+  # built before the call: the helper reseeds, and a lazy argument would reseed after `seed`
+  transcripts <- raw_test_transcripts()
+  for (preset in c("mcglincy2017", "smarter", "nextflex_small_rna")) {
+    out <- simulate_raw_reads(transcripts, n_reads = 2000, protocol = preset,
+                              out_prefix = file.path(directory, paste0("base_", preset)),
+                              read_length = 75, paired = TRUE, dimer_rate = 0.05, seed = 5,
+                              compress = FALSE, threads = 1)
+    files <- c(`1` = out$files[["fastq1"]], `2` = out$files[["fastq2"]], truth = out$files[["truth"]])
+    for (part in names(files)) {
+      key <- paste0(preset, "_", part)
+      expect_identical(unname(tools::md5sum(files[[part]])), expected[[key]], info = key)
+    }
+  }
+})
+
+test_that("new presets build with the right trim settings", {
+  presets <- raw_read_protocols()
+  expect_true(all(c("qiaseq_mirna", "dplex", "inline_3n4bc2n", "circligase_umi5") %in% presets$preset))
+  expect_identical(presets[preset == "qiaseq_mirna", substr(adapter, 1, 19)], "AACTGTAGGCACCATCAAT")
+  expect_identical(presets[preset == "qiaseq_mirna", c(trim_front, trim_tail)], c(0L, 0L))
+  expect_identical(presets[preset == "dplex", c(trim_front, trim_tail)], c(16L, 0L))
+  expect_identical(presets[preset == "dplex", adapter], "AAAAAAAAAACAAAAAAAAA")
+  expect_identical(presets[preset == "inline_3n4bc2n", trim_front], 9L)
+  expect_identical(presets[preset == "circligase_umi5", trim_front], 14L)
+  expect_error(raw_read_protocol("custom", umi5 = "NNX"), "IUPAC")
+  expect_error(raw_read_protocol("custom", barcode_error_rate = 2), "barcode_error_rate")
+  expect_error(raw_read_protocol("custom", spacer3 = "ACGU"), "spacer3")
+})
+
+test_that("a 3' spacer before the UMI sits where the truth says (QIAseq)", {
+  transcripts <- raw_test_transcripts()
+  sim <- raw_simulate_test("qiaseq_mirna", quality = "perfect", read_length = 100)
+  truth <- sim$truth
+  read <- sim$reads$sequence
+  main <- truth$source == "main"
+  spacer_start <- truth$insert_end_read + nchar(truth$add3) + truth$polya_len + 1L
+  expect_identical(substr(read, spacer_start, spacer_start + 18L), rep("AACTGTAGGCACCATCAAT", nrow(truth)))
+  expect_identical(substr(read, spacer_start + 19L, truth$adapter_start_read - 1L), truth$umi3)
+  expect_true(all(nchar(truth$umi3) == 12L))
+  expect_identical(substr(read, truth$adapter_start_read, truth$adapter_start_read + 11L),
+                   rep("AGATCGGAAGAG", nrow(truth)))
+  insert <- as.character(Biostrings::subseq(transcripts[truth$seqname[main]], truth$insert_start[main],
+                                            truth$insert_end[main]))
+  trimmed <- raw_trim_known(read[main], sim$out$trim)
+  expect_identical(trimmed$insert, unname(insert))
+
+  prefix <- tempfile("rawreads_")
+  out <- simulate_raw_reads(transcripts, n_reads = 300, protocol = "qiaseq_mirna", out_prefix = prefix,
+                            read_length = 151, paired = TRUE, quality = "perfect", seed = 2)
+  truth <- raw_truth_strings(out$files[["truth"]])
+  read2 <- raw_read_fastq(out$files[["fastq2"]])$sequence
+  mate_start <- raw_reverse_complement(paste0("AACTGTAGGCACCATCAAT", truth$umi3))
+  expect_identical(substr(read2, 1L, 31L), mate_start)
+})
+
+test_that("split and structured 5' UMIs are placed and trimmed", {
+  transcripts <- raw_test_transcripts()
+  sim <- raw_simulate_test("circligase_umi5", quality = "perfect", read_length = 75)
+  truth <- raw_truth_strings(sim$out$files[["truth"]])
+  truth[, umi5b := as.character(umi5b)]
+  read <- sim$reads$sequence
+  expect_true(all(grepl("^[ACT]{7}$", truth$umi5)))
+  expect_true(all(grepl("^[ACT]{3}$", truth$umi5b)))
+  expect_gt(length(unique(truth$umi5)), 500L)
+  five <- paste0(truth$umi5, truth$barcode5, truth$umi5b, truth$add5)
+  expect_identical(substr(read, 1L, nchar(five)), five)
+  expect_identical(truth$insert_start_read, nchar(five) + 1L)
+  expect_true(all(substr(read, 8L, 11L) == "TACG"))
+
+  sim <- raw_simulate_test("inline_3n4bc2n", quality = "perfect", read_length = 100)
+  main <- sim$truth$source == "main"
+  insert <- as.character(Biostrings::subseq(transcripts[sim$truth$seqname[main]],
+                                            sim$truth$insert_start[main], sim$truth$insert_end[main]))
+  trimmed <- raw_trim_known(sim$reads$sequence[main], sim$out$trim)
+  expect_identical(trimmed$insert, unname(insert))
+  expect_true(all(substr(sim$reads$sequence, 4L, 7L) == "GGCG"))
+})
+
+test_that("the D-Plex layout has UMI, GGG, insert and the A10CA10 primer", {
+  sim <- raw_simulate_test("dplex", quality = "perfect", read_length = 100)
+  truth <- sim$truth
+  read <- sim$reads$sequence
+  expect_true(all(substr(read, 14L, 16L) == "GGG"))
+  expect_identical(truth$insert_start_read, rep(17L, nrow(truth)))
+  spacer_start <- truth$insert_end_read + nchar(truth$add3) + truth$polya_len + 1L
+  expect_identical(substr(read, spacer_start, spacer_start + 20L),
+                   rep("AAAAAAAAAACAAAAAAAAAA", nrow(truth)))
+  expect_identical(substr(read, truth$adapter_start_read, truth$adapter_start_read + 11L),
+                   rep("AGATCGGAAGAG", nrow(truth)))
+})
+
+test_that("barcode substitution errors change the read but not the true barcode", {
+  protocol <- raw_read_protocol("custom", barcode5 = c("ACGTAC", "TGCATG"), barcode3 = "GGATCC",
+                                barcode_error_rate = 0.2)
+  sim <- raw_simulate_test(protocol, quality = "perfect")
+  truth <- raw_truth_strings(sim$out$files[["truth"]])
+  truth[, `:=`(barcode5_read = as.character(barcode5_read), barcode3_read = as.character(barcode3_read))]
+  read <- sim$reads$sequence
+  expect_true(all(truth$barcode5 %in% c("ACGTAC", "TGCATG")))
+  expect_identical(substr(read, 1L, 6L), truth$barcode5_read)
+  expect_identical(substr(read, truth$insert_end_read + 1L, truth$adapter_start_read - 1L),
+                   truth$barcode3_read)
+  mismatch <- mean(unlist(strsplit(truth$barcode5, "")) != unlist(strsplit(truth$barcode5_read, "")))
+  expect_gt(mismatch, 0.17)
+  expect_lt(mismatch, 0.23)
+  expect_identical(nrow(sim$truth), nrow(truth))
+  plain <- raw_simulate_test(raw_read_protocol("custom", barcode5 = "ACGTAC"), quality = "perfect")
+  expect_false("barcode5_read" %in% names(plain$truth))
+})
+
+test_that("dark cycles turn the rest of read 1 into G", {
+  sim <- raw_simulate_test("illumina_truseq", quality = "perfect", read_length = 75,
+                           dark_cycle_rate = 0.3, dark_cycle_min = 20)
+  truth <- sim$truth
+  read <- sim$reads$sequence
+  dark <- truth$dark_from > 0L
+  expect_gt(mean(dark), 0.25)
+  expect_lt(mean(dark), 0.35)
+  expect_true(all(truth$dark_from[dark] >= 20L & truth$dark_from[dark] <= 75L))
+  tail <- substr(read[dark], truth$dark_from[dark], 75L)
+  expect_identical(tail, strrep("G", 76L - truth$dark_from[dark]))
+  expect_true(all(nchar(read) == 75L))
+  expect_error(raw_simulate_test("illumina_truseq", dark_cycle_rate = 2), "dark_cycle_rate")
+})
+
+test_that("pre-trimmed uploads keep the truth positions on the cut reads", {
+  transcripts <- raw_test_transcripts()
+  protocol <- raw_read_protocol("mcglincy2017", add5 = NULL)
+  sim <- raw_simulate_test(protocol, quality = "perfect", read_length = 75, dimer_rate = 0.05)
+  prefix <- tempfile("pretrim_")
+  files <- raw_reads_pretrim(sim$out, prefix, keep3 = "umi")
+  truth <- raw_truth_strings(files[["truth"]])
+  reads <- raw_read_fastq(files[["fastq"]])
+  expect_identical(nchar(reads$sequence), truth$read_length_out)
+  expect_true(length(unique(nchar(reads$sequence))) > 3L)
+  main <- truth$source == "main"
+  insert <- as.character(Biostrings::subseq(transcripts[truth$seqname[main]], truth$insert_start[main],
+                                            truth$insert_end[main]))
+  expect_identical(substr(reads$sequence[main], truth$insert_start_read[main],
+                          truth$insert_end_read[main]), unname(insert))
+  ends <- substr(reads$sequence, truth$insert_end_read + 1L, truth$read_length_out)
+  expect_identical(ends, paste0(truth$umi3, truth$barcode3))
+  expect_false(any(grepl("AGATCGGAAGAG", reads$sequence, fixed = TRUE)))
+  expect_true(all(truth$read_length_out >= 15L))
+
+  files <- raw_reads_pretrim(sim$out, tempfile("pretrim_"), keep3 = "none", keep5 = FALSE,
+                             residual = c("0" = 1, "2" = 1))
+  truth <- raw_truth_strings(files[["truth"]])
+  reads <- raw_read_fastq(files[["fastq"]])
+  expect_true(all(truth$insert_start_read == 1L))
+  extra <- truth$read_length_out - truth$insert_end_read
+  expect_setequal(extra, c(0L, 2L))
+  main <- truth$source == "main"
+  insert <- as.character(Biostrings::subseq(transcripts[truth$seqname[main]], truth$insert_start[main],
+                                            truth$insert_end[main]))
+  expect_identical(substr(reads$sequence[main], 1L, truth$insert_end_read[main]), unname(insert))
+})

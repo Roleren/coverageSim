@@ -139,8 +139,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // raw_read_records_cpp
-Rcpp::List raw_read_records_cpp(SEXP model_ptr, SEXP buffer_ptr, std::string id_prefix, int id_width, int first, int n, Rcpp::List pieces, Rcpp::IntegerVector polya, Rcpp::CharacterVector linker_arg, Rcpp::CharacterVector adapter_arg, Rcpp::List references, Rcpp::List inserts, bool reverse);
-RcppExport SEXP _coverageSim_raw_read_records_cpp(SEXP model_ptrSEXP, SEXP buffer_ptrSEXP, SEXP id_prefixSEXP, SEXP id_widthSEXP, SEXP firstSEXP, SEXP nSEXP, SEXP piecesSEXP, SEXP polyaSEXP, SEXP linker_argSEXP, SEXP adapter_argSEXP, SEXP referencesSEXP, SEXP insertsSEXP, SEXP reverseSEXP) {
+Rcpp::List raw_read_records_cpp(SEXP model_ptr, SEXP buffer_ptr, std::string id_prefix, int id_width, int first, int n, Rcpp::List pieces, Rcpp::IntegerVector polya, Rcpp::CharacterVector linker_arg, Rcpp::CharacterVector adapter_arg, Rcpp::List references, Rcpp::List inserts, bool reverse, Rcpp::IntegerVector dark);
+RcppExport SEXP _coverageSim_raw_read_records_cpp(SEXP model_ptrSEXP, SEXP buffer_ptrSEXP, SEXP id_prefixSEXP, SEXP id_widthSEXP, SEXP firstSEXP, SEXP nSEXP, SEXP piecesSEXP, SEXP polyaSEXP, SEXP linker_argSEXP, SEXP adapter_argSEXP, SEXP referencesSEXP, SEXP insertsSEXP, SEXP reverseSEXP, SEXP darkSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< SEXP >::type model_ptr(model_ptrSEXP);
@@ -156,7 +156,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::List >::type references(referencesSEXP);
     Rcpp::traits::input_parameter< Rcpp::List >::type inserts(insertsSEXP);
     Rcpp::traits::input_parameter< bool >::type reverse(reverseSEXP);
-    rcpp_result_gen = Rcpp::wrap(raw_read_records_cpp(model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse));
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type dark(darkSEXP);
+    rcpp_result_gen = Rcpp::wrap(raw_read_records_cpp(model_ptr, buffer_ptr, id_prefix, id_width, first, n, pieces, polya, linker_arg, adapter_arg, references, inserts, reverse, dark));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -239,7 +240,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_coverageSim_raw_read_model_cpp", (DL_FUNC) &_coverageSim_raw_read_model_cpp, 3},
     {"_coverageSim_raw_read_buffer_cpp", (DL_FUNC) &_coverageSim_raw_read_buffer_cpp, 0},
     {"_coverageSim_raw_release_buffer_cpp", (DL_FUNC) &_coverageSim_raw_release_buffer_cpp, 1},
-    {"_coverageSim_raw_read_records_cpp", (DL_FUNC) &_coverageSim_raw_read_records_cpp, 13},
+    {"_coverageSim_raw_read_records_cpp", (DL_FUNC) &_coverageSim_raw_read_records_cpp, 14},
     {"_coverageSim_raw_shift_ends_cpp", (DL_FUNC) &_coverageSim_raw_shift_ends_cpp, 14},
     {"_coverageSim_raw_draw_fragments_cpp", (DL_FUNC) &_coverageSim_raw_draw_fragments_cpp, 7},
     {"_coverageSim_raw_permuted_indices_cpp", (DL_FUNC) &_coverageSim_raw_permuted_indices_cpp, 4},

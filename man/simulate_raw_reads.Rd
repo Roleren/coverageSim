@@ -26,7 +26,9 @@ simulate_raw_reads(
   seed = NULL,
   chunk_size = 250000L,
   compress = TRUE,
-  threads = 2L
+  threads = 2L,
+  dark_cycle_rate = 0,
+  dark_cycle_min = 1L
 )
 }
 \arguments{
@@ -89,6 +91,13 @@ or libdeflate when detected by pkg-config, with zlib as the fallback.}
 \item{threads}{number of compression workers. The decompressed FASTQ and
 truth files are identical across worker counts for the same seed and
 chunk size.}
+
+\item{dark_cycle_rate}{share of reads whose read 1 turns into G from a
+random cycle on (two-colour NextSeq / NovaSeq clusters that go dark),
+default 0. The truth table then gets \code{dark_from} (first G cycle, 0 for
+none).}
+
+\item{dark_cycle_min}{earliest cycle a dark run can start at, default 1.}
 }
 \value{
 invisibly a list: \code{files}, \code{summary} (the one-row library
