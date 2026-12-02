@@ -173,7 +173,12 @@ The former name `"physical"` remains as a deprecated compatibility alias.}
 `source` (`"default"`, `"user"`, or `"learned"`), `site_reference`
 (`"p_site"` or `"a_site"`; also selects the default \code{seq_bias} table's
 site convention, see \code{seq_bias} above), a joint `distribution` with fragment_length,
-site_offset, and probability columns, and `boundary_action`. The default
+site_offset, and probability columns, an optional `geometry_bank`
+(`list(table, unit = "study" or "library", seed)`, a table of per-library
+distributions with study and run columns, e.g. \code{rfp_geometry_bank()$bank}:
+each library then uses the distribution of one bank library, chosen from its
+name and \code{colData(count_table)$study}, recorded in
+`<sample>_geometry_source.tsv`), and `boundary_action`. The default
 `"renormalize"` keeps, near a transcript end, only the fragment lengths and
 offsets that fit inside the transcript. A position where none of the
 configured lengths and offsets fits (a ribosome too close to the end for the

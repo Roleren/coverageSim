@@ -1,39 +1,134 @@
-#' Realistic RFP settings (opt-in) learned from a real human Ribo-seq library
+#' Realistic RFP settings (opt-in) learned from real human Ribo-seq libraries
 #'
 #' Returns the extra \code{simNGScoverage()} arguments validated in backclaude t69 (null-gene false-flag test, 3
 #' seeds, mid/high depth). Use them together with \code{options(coverageSim.codon_bias = codon_bias_preset("realistic"))}.
 #' Nothing changes unless you pass them: package defaults are untouched.
 #'
-#' The fragment geometry (\code{source = "learned"}, \code{site_reference = "a_site"}) uses the length/offset
-#' distribution learned from SRR12651187 (6 M read subsample, 2264 canonical transcripts,
-#' \code{\link{learn_fragment_geometry}}), keeping every offset with at least 5\% of the length's best in-frame
-#' fraction (weight = learned length probability x in-frame fraction), plus the by-length frame bias
-#' (\code{learn_end_bias(by_length = TRUE)$frame_bias}) at \code{strength = 0.25} (full strength over-sharpens frame 0).
-#' The data ship in \code{inst/extdata/realistic_rfp_geometry_SRR12651187.rds}.
+#' Read geometry (read-length shares and A-site offsets, \code{source = "learned"}, \code{site_reference = "a_site"}):
+#' \describe{
+#'  \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 497 public human
+#'   libraries from 266 studies (CDS reads per length after each library's own P-site shift, frame leakage as offsets
+#'   -1/+1). Every simulated library gets the geometry of one real library (\code{geometry_unit = "study"}: one real
+#'   study per simulated study, \code{colData(count_table)$study}, and one of its libraries per simulated library;
+#'   \code{"library"}: an independent real library per simulated library). The bank median is the
+#'   \code{distribution} fallback.}
+#'  \item{"legacy_SRR12651187"}{the original single-library geometry of SRR12651187 (6 M read subsample, 2264
+#'   canonical transcripts, \code{\link{learn_fragment_geometry}}, offsets with >= 5\% of the length's best in-frame
+#'   fraction). Its length shares came from all reads of the library, including rRNA fragments, which makes it
+#'   bimodal (26 and 31 nt); CDS reads of that library peak at 29 nt.}
+#' }
+#' Both use the by-length frame bias learned from SRR12651187 (\code{learn_end_bias(by_length = TRUE)$frame_bias})
+#' at \code{strength = 0.25} (full strength over-sharpens frame 0). Data: \code{inst/extdata/rfp_geometry_bank_human.rds}
+#' and \code{inst/extdata/realistic_rfp_geometry_SRR12651187.rds}.
 #'
 #' Caveat: with these settings the simulated replicate-to-replicate window band is narrower than in real data
 #' (false density flags 0.2-0.3\% against a 5\% nominal level), so a false-flag test on simulated null genes is
 #' conservative. Clumping is 3.4x Poisson (real 2.7x). See \code{docs/REALISTIC_RFP.md}.
 #' @param frame_strength numeric, strength of the learned frame bias (default 0.25 as validated).
+#' @param geometry "bank" (default) or "legacy_SRR12651187".
+#' @param geometry_unit "study" (default) or "library": how bank geometries are assigned (ignored for the legacy
+#'  geometry).
+#' @param geometry_seed integer, seed of the bank assignment (deterministic from library and study names).
 #' @return a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry}, to pass with
 #'  \code{do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))}. \code{dmn_gdm_scale} stays at its default 1.
 #' @examples
 #' options(coverageSim.codon_bias = codon_bias_preset("realistic"))
 #' s <- realistic_rfp_settings()
 #' names(s)
+#' legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")
 #' @export
-realistic_rfp_settings <- function(frame_strength = 0.25) {
+realistic_rfp_settings <- function(frame_strength = 0.25, geometry = c("bank", "legacy_SRR12651187"),
+                                   geometry_unit = c("study", "library"), geometry_seed = 1L) {
+  geometry <- match.arg(geometry); geometry_unit <- match.arg(geometry_unit)
+  learned <- legacy_rfp_geometry()
+  fg <- list(
+    source = "learned",
+    site_reference = "a_site",
+    distribution = data.table::as.data.table(learned$distribution),
+    frame_bias = list(source = "learned", table = data.table::as.data.table(learned$frame_bias_table),
+                      strength = frame_strength)
+  )
+  if (geometry == "bank") {
+    bank <- rfp_geometry_bank()
+    fg$distribution <- data.table::as.data.table(bank$median)
+    fg$geometry_bank <- list(table = data.table::as.data.table(bank$bank), unit = geometry_unit,
+                             seed = as.integer(geometry_seed))
+  }
+  list(dmn_alpha_scale = 6, fragment_geometry = fg)
+}
+
+legacy_rfp_geometry <- function() {
   path <- system.file("extdata", "realistic_rfp_geometry_SRR12651187.rds", package = "coverageSim")
   if (!nzchar(path)) stop("realistic_rfp_geometry_SRR12651187.rds not found in the coverageSim installation", call. = FALSE)
-  learned <- readRDS(path)
-  list(
-    dmn_alpha_scale = 6,
-    fragment_geometry = list(
-      source = "learned",
-      site_reference = "a_site",
-      distribution = data.table::as.data.table(learned$distribution),
-      frame_bias = list(source = "learned", table = data.table::as.data.table(learned$frame_bias_table),
-                        strength = frame_strength)
-    )
-  )
+  readRDS(path)
+}
+
+#' Multi-library read geometry bank of human Ribo-seq libraries
+#'
+#' Per-library read-length shares and A-site offsets of 497 public human Ribo-seq libraries (266 studies, at most 2
+#' per study) from the stored collection frame table (unique mappers, CDS reads per length 25-36 after each library's
+#' own P-site shift, >= 1e6 CDS reads, >= 6 lengths, pooled frame 0 >= 0.6). For a length with P-site shift o and
+#' frame shares f0/f1/f2 the A-site offset a = -o + 3 gets f0, a - 1 gets f1 and a + 1 gets f2. Lengths the
+#' library's shifting did not accept (weak periodicity, mostly >= 31 nt) are absent, so long reads are rarer than
+#' in whole-library length distributions. Built by \code{analysis/geometry_bank/build_geometry_bank.R}.
+#' @return a list: \code{source} (text), \code{site_reference} ("a_site"), \code{bank} (study, run,
+#'  fragment_length, site_offset, probability; sums to 1 per run), \code{libraries} (study, run, cds_reads, frame0,
+#'  n_lengths, mode_length) and \code{median} (the bank median geometry: median length share, most common offset
+#'  and median frame shares per length).
+#' @export
+#' @examples
+#' b <- rfp_geometry_bank()
+#' nrow(b$libraries)
+rfp_geometry_bank <- function() {
+  path <- system.file("extdata", "rfp_geometry_bank_human.rds", package = "coverageSim")
+  if (!nzchar(path)) stop("rfp_geometry_bank_human.rds not found in the coverageSim installation", call. = FALSE)
+  readRDS(path)
+}
+
+# Validate fragment_geometry$geometry_bank: NULL (off) or list(table, unit = "study"/"library", seed).
+normalize_geometry_bank <- function(bank) {
+  if (is.null(bank)) return(NULL)
+  if (!is.list(bank) || is.data.frame(bank)) stop("fragment_geometry$geometry_bank must be a list with a table")
+  unknown <- setdiff(names(bank), c("table", "unit", "seed"))
+  if (length(unknown)) stop("Unknown fragment_geometry$geometry_bank field(s): ", paste(unknown, collapse = ", "))
+  tab <- bank$table
+  if (is.character(tab)) tab <- readRDS(tab)$bank
+  tab <- data.table::as.data.table(tab)
+  need <- c("study", "run", "fragment_length", "site_offset", "probability")
+  if (!nrow(tab) || !all(need %in% names(tab))) {
+    stop("fragment_geometry$geometry_bank$table needs columns: ", paste(need, collapse = ", "))
+  }
+  unit <- if (is.null(bank$unit)) "study" else bank$unit
+  if (!unit %in% c("study", "library")) stop("fragment_geometry$geometry_bank$unit must be 'study' or 'library'")
+  seed <- if (is.null(bank$seed)) 1L else as.integer(bank$seed)
+  list(table = tab[, ..need], unit = unit, seed = seed)
+}
+
+# The bank library a simulated library gets: deterministic from the study / library names and the seed, so it
+# does not use or change the session random state and does not depend on library order.
+geometry_bank_pick <- function(bank, library, study = "study1") {
+  runs <- unique(bank$table[, .(study, run)])
+  if (identical(bank$unit, "library")) {
+    i <- (name_seed(library) + bank$seed) %% nrow(runs) + 1L
+    return(runs$run[i])
+  }
+  studies <- unique(runs$study)
+  st <- studies[(name_seed(study) + bank$seed) %% length(studies) + 1L]
+  in_study <- runs[runs$study == st, run]
+  in_study[(name_seed(library) + bank$seed) %% length(in_study) + 1L]
+}
+
+# Geometry of simulated library `library` (study `study`): the bank library's distribution in place of
+# fragment_geometry$distribution; unchanged without a bank.
+geometry_for_library <- function(fragment_geometry, library, study = "study1") {
+  bank <- fragment_geometry$geometry_bank
+  if (is.null(bank)) return(fragment_geometry)
+  run_id <- geometry_bank_pick(bank, library, study)
+  rows <- bank$table$run == run_id
+  g <- fragment_geometry
+  g$distribution <- bank$table[rows, .(fragment_length, site_offset, probability)]
+  g["geometry_bank"] <- list(NULL)
+  attr(g, "bank_run") <- run_id
+  attr(g, "bank_study") <- bank$table$study[rows][1]
+  g
 }

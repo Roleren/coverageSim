@@ -47,6 +47,12 @@
 #'   correct reading frame (offset modulo 3), not an exact absolute offset;
 #'   two candidates a whole number of codons apart are collapsed to the
 #'   better-supported one instead of being reported as independent jitter.
+#' @param length_share "bam" (default, as before) or "cds": where each length's
+#'   probability comes from. "bam" uses the length's share of all BAM reads,
+#'   which includes rRNA / ncRNA fragments (no contaminant depletion) and can
+#'   make the geometry bimodal although CDS footprints are not (SRR12651187:
+#'   all reads peak at 26 and 31 nt, CDS reads at 29 nt). "cds" uses the
+#'   length's share of reads whose reference site falls in the CDS.
 #' @return A simulator-ready fragment_geometry list. The diagnostics attribute
 #'   contains every tested length/offset combination.
 #' @export
@@ -54,8 +60,9 @@ learn_fragment_geometry <- function(
     bam, transcripts, cds, site_reference = c("a_site", "p_site"),
     min_length = 25L, max_length = 34L, min_reads_per_length = 100L,
     offset_search = 2L, min_mapq = 20L, offset_relative_threshold = 1,
-    collapsed_reads = FALSE) {
+    collapsed_reads = FALSE, length_share = c("bam", "cds")) {
   site_reference <- match.arg(site_reference)
+  length_share <- match.arg(length_share)
   validate_geometry_learning_input(
     bam, transcripts, cds, min_length, max_length,
     min_reads_per_length, offset_search, min_mapq, offset_relative_threshold
@@ -150,8 +157,13 @@ learn_fragment_geometry <- function(
   selected[, offset_share := if (sum(in_frame_reads) > 0) {
     in_frame_reads / sum(in_frame_reads)
   } else rep(1 / .N, .N), by = fragment_length]
-  length_totals <- unique(selected[, .(fragment_length, bam_reads)])
-  length_totals[, length_share := bam_reads / sum(bam_reads)]
+  if (length_share == "cds") {
+    length_totals <- candidates[, .(reads = max(cds_reads)), by = fragment_length][
+      fragment_length %in% selected$fragment_length]
+  } else {
+    length_totals <- unique(selected[, .(fragment_length, reads = bam_reads)])
+  }
+  length_totals[, length_share := reads / sum(reads)]
   # sort = FALSE: merge() otherwise reorders rows by the join key, changing
   # the historical first-seen-length row order for no statistical reason.
   selected <- merge(selected, length_totals[, .(fragment_length, length_share)],

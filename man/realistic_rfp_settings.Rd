@@ -2,12 +2,24 @@
 % Please edit documentation in R/realistic_rfp_settings.R
 \name{realistic_rfp_settings}
 \alias{realistic_rfp_settings}
-\title{Realistic RFP settings (opt-in) learned from a real human Ribo-seq library}
+\title{Realistic RFP settings (opt-in) learned from real human Ribo-seq libraries}
 \usage{
-realistic_rfp_settings(frame_strength = 0.25)
+realistic_rfp_settings(
+  frame_strength = 0.25,
+  geometry = c("bank", "legacy_SRR12651187"),
+  geometry_unit = c("study", "library"),
+  geometry_seed = 1L
+)
 }
 \arguments{
 \item{frame_strength}{numeric, strength of the learned frame bias (default 0.25 as validated).}
+
+\item{geometry}{"bank" (default) or "legacy_SRR12651187".}
+
+\item{geometry_unit}{"study" (default) or "library": how bank geometries are assigned (ignored for the legacy
+geometry).}
+
+\item{geometry_seed}{integer, seed of the bank assignment (deterministic from library and study names).}
 }
 \value{
 a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry}, to pass with
@@ -19,12 +31,22 @@ seeds, mid/high depth). Use them together with \code{options(coverageSim.codon_b
 Nothing changes unless you pass them: package defaults are untouched.
 }
 \details{
-The fragment geometry (\code{source = "learned"}, \code{site_reference = "a_site"}) uses the length/offset
-distribution learned from SRR12651187 (6 M read subsample, 2264 canonical transcripts,
-\code{\link{learn_fragment_geometry}}), keeping every offset with at least 5\% of the length's best in-frame
-fraction (weight = learned length probability x in-frame fraction), plus the by-length frame bias
-(\code{learn_end_bias(by_length = TRUE)$frame_bias}) at \code{strength = 0.25} (full strength over-sharpens frame 0).
-The data ship in \code{inst/extdata/realistic_rfp_geometry_SRR12651187.rds}.
+Read geometry (read-length shares and A-site offsets, \code{source = "learned"}, \code{site_reference = "a_site"}):
+\describe{
+ \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 497 public human
+  libraries from 266 studies (CDS reads per length after each library's own P-site shift, frame leakage as offsets
+  -1/+1). Every simulated library gets the geometry of one real library (\code{geometry_unit = "study"}: one real
+  study per simulated study, \code{colData(count_table)$study}, and one of its libraries per simulated library;
+  \code{"library"}: an independent real library per simulated library). The bank median is the
+  \code{distribution} fallback.}
+ \item{"legacy_SRR12651187"}{the original single-library geometry of SRR12651187 (6 M read subsample, 2264
+  canonical transcripts, \code{\link{learn_fragment_geometry}}, offsets with >= 5\% of the length's best in-frame
+  fraction). Its length shares came from all reads of the library, including rRNA fragments, which makes it
+  bimodal (26 and 31 nt); CDS reads of that library peak at 29 nt.}
+}
+Both use the by-length frame bias learned from SRR12651187 (\code{learn_end_bias(by_length = TRUE)$frame_bias})
+at \code{strength = 0.25} (full strength over-sharpens frame 0). Data: \code{inst/extdata/rfp_geometry_bank_human.rds}
+and \code{inst/extdata/realistic_rfp_geometry_SRR12651187.rds}.
 
 Caveat: with these settings the simulated replicate-to-replicate window band is narrower than in real data
 (false density flags 0.2-0.3\% against a 5\% nominal level), so a false-flag test on simulated null genes is
@@ -34,4 +56,5 @@ conservative. Clumping is 3.4x Poisson (real 2.7x). See \code{docs/REALISTIC_RFP
 options(coverageSim.codon_bias = codon_bias_preset("realistic"))
 s <- realistic_rfp_settings()
 names(s)
+legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")
 }

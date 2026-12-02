@@ -35,3 +35,19 @@ test_that("fragment geometry learning validates support and search settings", {
     min_reads_per_length = 1L, offset_search = -1L
   ), "offset_search")
 })
+
+test_that("length_share = 'cds' takes length shares from CDS reads", {
+  fixture <- make_end_learning_fixture(seed = 707L)
+  set.seed(708)
+  bam <- make_learning_bam(fixture, five = 1, three = 1)
+  learn <- function(share) learn_fragment_geometry(bam, fixture$transcripts, fixture$cds, min_length = 28L,
+                                                   max_length = 29L, min_reads_per_length = 1L, length_share = share)
+  bam_geo <- learn("bam"); cds_geo <- learn("cds")
+  expect_equal(bam_geo$distribution, learn_fragment_geometry(bam, fixture$transcripts, fixture$cds, min_length = 28L,
+                                                             max_length = 29L, min_reads_per_length = 1L)$distribution)
+  d <- attr(cds_geo, "diagnostics")
+  cds_reads <- d[, .(n = max(cds_reads)), by = fragment_length]
+  expect_equal(cds_geo$distribution$probability,
+               (cds_reads$n / sum(cds_reads$n))[match(cds_geo$distribution$fragment_length, cds_reads$fragment_length)])
+  expect_error(learn("all"))
+})

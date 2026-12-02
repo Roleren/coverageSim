@@ -18,7 +18,8 @@ normalize_fragment_geometry <- function(fragment_geometry) {
     three_prime_flank_bias = list(source = "none"),
     codon_bias = list(source = "none"),
     frame_bias = list(source = "none"),
-    added_base = list(base = "T", rate = 0)
+    added_base = list(base = "T", rate = 0),
+    geometry_bank = NULL
   )
   if (is.null(fragment_geometry)) return(defaults)
   stopifnot(is.list(fragment_geometry))
@@ -56,6 +57,7 @@ normalize_fragment_geometry <- function(fragment_geometry) {
     geometry[[bias_name]] <- normalize_end_bias(bias, bias_name)
   }
   geometry$added_base <- normalize_added_base(geometry$added_base)
+  geometry$geometry_bank <- normalize_geometry_bank(geometry$geometry_bank)
   geometry$codon_bias <- normalize_fragment_feature_bias(
     geometry$codon_bias, "codon_bias", "codon"
   )

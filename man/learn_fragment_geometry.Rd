@@ -15,7 +15,8 @@ learn_fragment_geometry(
   offset_search = 2L,
   min_mapq = 20L,
   offset_relative_threshold = 1,
-  collapsed_reads = FALSE
+  collapsed_reads = FALSE,
+  length_share = c("bam", "cds")
 )
 }
 \arguments{
@@ -68,6 +69,13 @@ the number after \code{_x}. With FALSE every line counts as one read, so
 in a collapsed BAM a fragment seen 250 times would count as much as one
 seen once. With TRUE every read name must end in \code{_x} and a number,
 otherwise the function stops.}
+
+\item{length_share}{"bam" (default, as before) or "cds": where each length's
+probability comes from. "bam" uses the length's share of all BAM reads,
+which includes rRNA / ncRNA fragments (no contaminant depletion) and can
+make the geometry bimodal although CDS footprints are not (SRR12651187:
+all reads peak at 26 and 31 nt, CDS reads at 29 nt). "cds" uses the
+length's share of reads whose reference site falls in the CDS.}
 }
 \value{
 A simulator-ready fragment_geometry list. The diagnostics attribute

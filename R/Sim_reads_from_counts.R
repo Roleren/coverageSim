@@ -118,7 +118,12 @@
 #' `source` (`"default"`, `"user"`, or `"learned"`), `site_reference`
 #' (`"p_site"` or `"a_site"`; also selects the default \code{seq_bias} table's
 #' site convention, see \code{seq_bias} above), a joint `distribution` with fragment_length,
-#' site_offset, and probability columns, and `boundary_action`. The default
+#' site_offset, and probability columns, an optional `geometry_bank`
+#' (`list(table, unit = "study" or "library", seed)`, a table of per-library
+#' distributions with study and run columns, e.g. \code{rfp_geometry_bank()$bank}:
+#' each library then uses the distribution of one bank library, chosen from its
+#' name and \code{colData(count_table)$study}, recorded in
+#' `<sample>_geometry_source.tsv`), and `boundary_action`. The default
 #' `"renormalize"` keeps, near a transcript end, only the fragment lengths and
 #' offsets that fit inside the transcript. A position where none of the
 #' configured lengths and offsets fits (a ribosome too close to the end for the
@@ -483,11 +488,22 @@ simNGScoverage <- function(simGenome,
     }
     simulated_rpf <- fragment_mode == "simulated_rpf" && libtypes[s] == "RFP"
     if (simulated_rpf) {
+      # With a geometry bank every library gets the geometry of one real library (deterministic from the names).
+      sample_geometry <- geometry_for_library(fragment_geometry, assay_column,
+                                              profile_study(count_table[, s], "study"))
+      if (!is.null(attr(sample_geometry, "bank_run"))) {
+        message("-- ", assay_column, ": read geometry of ", attr(sample_geometry, "bank_run"),
+                " (", attr(sample_geometry, "bank_study"), ")")
+        data.table::fwrite(data.table::data.table(library = assay_column,
+                                                  bank_run = attr(sample_geometry, "bank_run"),
+                                                  bank_study = attr(sample_geometry, "bank_study")),
+                           file.path(out_dir, paste0(assay_column, "_geometry_source.tsv")), sep = "\t")
+      }
       fragment_table <- make_simulated_rpf_fragments(
         dt_final,
         transcript_models = models,
         fragment_lengths = unlist(read_lengths_per[libtypes[s]], use.names = FALSE),
-        fragment_geometry = fragment_geometry
+        fragment_geometry = sample_geometry
       )
       dropped <- attr(fragment_table, "dropped_reads")
       if (nrow(dropped)) {

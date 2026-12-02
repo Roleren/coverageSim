@@ -17,7 +17,7 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | 3'UTR layer | off | `utr3_preset("human")` | human, plateau_prob 0.12 |
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
 | RNase kernel (RFP) | 0.05, 0.4, 0.05, **10**, 0.4, 0.05, 0.05 | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
-| Fragment geometry | learned (SRR12651187) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()` | learned offsets +-1 nt, off-peak offsets >= 0.6 x best, 12% 20-24 nt reads (offsets 8-12), no frame bias |
+| Fragment geometry | bank median (497 human libraries) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | legacy SRR12651187 offsets +-1 nt, off-peak offsets >= 0.6 x best, 12% 20-24 nt reads (offsets 8-12), no frame bias |
 | Technical artefacts | none (ofst output) | 15% multimapped molecules (1 secondary) | 35% multimapped (2 secondaries), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
 
 ## Validation against real libraries

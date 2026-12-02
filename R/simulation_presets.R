@@ -73,6 +73,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset())
   real <- realistic_rfp_settings()
   geo <- real$fragment_geometry
+  # clean: one offset per length of the bank median; noisy: spread of the legacy SRR12651187 geometry (unchanged)
+  legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")$fragment_geometry
   v2 <- codon_bias_preset("human_v2")
   b1 <- list(leader = list(RFP = 0.025, RNA = 0.3, CAGE = 1, PAS = 0),
              cds = list(RFP = 0.938, RNA = 0.4, CAGE = 0, PAS = 0),
@@ -81,6 +83,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   # the learned geometry with another offset distribution and no frame bias
   with_geometry <- function(g, distribution) {
     g$distribution <- distribution
+    g$geometry_bank <- NULL
     g$frame_bias <- list(source = "none")
     g
   }
@@ -91,7 +94,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   }
   p <- switch(name,
     clean = list(
-      description = paste("Easier than real data: one P-site offset per read length and a narrow RNase kernel",
+      description = paste("Easier than real data: one P-site offset per read length (bank median lengths) and a narrow RNase kernel",
                           "(frame 0 ~0.9 like the ultraperiodic human libraries), mild codon dwell without pauses or residual field,",
                           "low gene dispersion, 98% CDS reads, no spikes, no multimapping."),
       options = list(coverageSim.codon_bias = codon_bias_preset("clean"),
@@ -106,7 +109,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       technical_artifacts = NULL)),
     realistic = list(
       description = paste("Calibrated human setting: codon_bias_preset('human_v2'), realistic_rfp_settings()",
-                          "(learned geometry and frame bias of SRR12651187), utr3_preset('human'), B1 region",
+                          "(read geometry of one of 497 real human libraries per simulated library, from the",
+                          "geometry bank; frame bias of SRR12651187), utr3_preset('human'), B1 region",
                           "shares (median of 757 human libraries), 15% multimapped reads."),
       options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
       genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
@@ -127,7 +131,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
       coverage = list(dmn_alpha_scale = 1.5,
                       # wider RNase smear than the default kernel
                       rnase_bias = list(RFP = c(1, 3, 2, 10, 3, 2, 1), RNA = 1, CAGE = 1, PAS = 1),
-                      fragment_geometry = with_geometry(geo, spread_offset_geometry(geo$distribution)),
+                      fragment_geometry = with_geometry(legacy, spread_offset_geometry(legacy$distribution)),
                       technical_artifacts = list(multimapping_rate = 0.35, secondary_alignments = 2L,
                                                  duplication_rate = 0.2, duplicate_copies = 1L,
                                                  spike_sites = 4L, spike_library_fraction = 0.34,

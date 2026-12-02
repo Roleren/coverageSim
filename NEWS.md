@@ -1,5 +1,19 @@
 # coverageSim (development version)
 
+* Read geometry bank (Håkon 2026-12-02): `rfp_geometry_bank()` holds the per-library read-length shares and
+  A-site offsets (frame leakage as offsets -1/+1) of 497 public human Ribo-seq libraries from 266 studies (CDS
+  reads after each library's own P-site shift, from the stored collection frame table;
+  `analysis/geometry_bank/build_geometry_bank.R`). `realistic_rfp_settings()` now uses it by default and the
+  "realistic" and "realistic_heterogeneous_multistudy" presets give every simulated library the geometry of one
+  real library (`geometry_unit = "study"`: one real study per simulated study, `colData$study`; or "library"),
+  recorded in `<sample>_geometry_source.tsv`. "clean" collapses the bank median to one offset per length; "noisy"
+  keeps the spread of the legacy geometry. The single-library SRR12651187 geometry stays available as
+  `realistic_rfp_settings(geometry = "legacy_SRR12651187")`: its length shares came from all reads, including
+  rRNA fragments, hence its bimodal 26 / 31 nt profile (CDS reads of that library peak at 29 nt).
+  `simNGScoverage(fragment_geometry = list(geometry_bank = ...))` accepts any such bank.
+* `learn_fragment_geometry(length_share = "cds")` takes length shares from CDS reads instead of all BAM reads
+  (default "bam" unchanged).
+
 * Preset `realistic_v3` renamed to `realistic_heterogeneous_multistudy` (adds gene-level frame variation and a
   study / library codon profile; matters mostly for designs with several studies, conditions or replicates).
   `simulation_preset("realistic_v3")` still works as a deprecated alias and warns.

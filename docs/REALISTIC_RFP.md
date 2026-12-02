@@ -6,9 +6,20 @@ extra <- realistic_rfp_settings()   # dmn_alpha_scale = 6, learned fragment_geom
 exp <- do.call(simNGScoverage, c(list(simGenome = g, count_table = counts, ...), extra))
 ```
 
-`codon_bias_preset("t57")` and all defaults are unchanged. Source of the learned geometry: SRR12651187, 6 M read
-subsample, 2264 canonical transcripts, `learn_fragment_geometry()` (lengths 25-36, offsets with >= 5% of the length's
-best in-frame fraction) and `learn_end_bias(by_length = TRUE)$frame_bias`.
+`codon_bias_preset("t57")` and all defaults are unchanged.
+
+Read geometry (since 2026-12-02): the geometry bank `rfp_geometry_bank()`, 497 public human libraries from 266
+studies (unique mappers, CDS reads per length 25-36 after each library's own P-site shift, >= 1e6 CDS reads, >= 6
+lengths, frame 0 >= 0.6, <= 2 per study; `analysis/geometry_bank/build_geometry_bank.R`). Each simulated library
+gets one real library's geometry (`geometry_unit = "study"` or `"library"`). Lengths a library's P-shift did not
+accept are absent, so >= 31 nt reads are rarer than in whole-library length distributions. Figure:
+`analysis/geometry_bank/figure_srr12651187_vs_bank.R`.
+
+Legacy geometry (`realistic_rfp_settings(geometry = "legacy_SRR12651187")`, used for the t69 / t75 numbers below):
+SRR12651187, 6 M read subsample, 2264 canonical transcripts, `learn_fragment_geometry()` (lengths 25-36, offsets
+with >= 5% of the length's best in-frame fraction). Its length shares are from all reads of the library (rRNA
+fragments included: SRR12651187 is a 2-5A / RNase L study), which makes them bimodal (26 and 31 nt) while its CDS
+reads peak at 29 nt. Frame bias for both: `learn_end_bias(by_length = TRUE)$frame_bias` of SRR12651187 at 0.25.
 
 ## Narrower window band than real (conservative false-flag test)
 With these settings the simulated replicate window noise is below real at E >= 50 (rel sd .09/.08/.07 vs real .16/.14/.18)

@@ -35,7 +35,8 @@ test_that("two-stage fragment draw keeps region budgets and the target distribut
   expect_true(all(nchar(two$codon) == 3L))
   # Same target distribution: a fragment drawn by both has the same final
   # probability (its share of the region's total candidate weight).
-  key <- c("transcript_id", "signal_position", "fragment_length", "site_offset")
+  # sampling_group too: a leader and an overlapping uORF can hold the same fragment with different probabilities
+  key <- c("sampling_group", "transcript_id", "signal_position", "fragment_length", "site_offset")
   both <- merge(unique(joint[, c(key, "final_probability"), with = FALSE]),
                 unique(two[, c(key, "final_probability"), with = FALSE]),
                 by = key, suffixes = c("_joint", "_two"))
