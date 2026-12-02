@@ -58,7 +58,7 @@ Rcpp::IntegerVector kmer_occurrences_cpp(Rcpp::CharacterVector seqs, int k,
       uint64_t f, r;
       if (!kmer_codes(seq, p, k, f, r)) continue;
       codes.push_back(f);
-      codes.push_back(r);
+      if (r != f) codes.push_back(r);  // palindromic k-mer (even k): one locus, count it once
     }
   }
   std::sort(codes.begin(), codes.end());

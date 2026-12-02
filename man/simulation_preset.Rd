@@ -8,7 +8,7 @@ simulation_preset(name = c("realistic", "clean", "noisy", "realistic_v3"))
 }
 \arguments{
 \item{name}{"clean", "realistic", "noisy" or "realistic_v3" (a sketch, not the default: "realistic" plus the
-opt-in hierarchical study / library profile, gene-level frame variation and k-mer mappability layers; see
+opt-in hierarchical study / library profile and gene-level frame variation layers; see
 \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).}
 }
 \value{

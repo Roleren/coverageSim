@@ -41,11 +41,14 @@ it is left unmasked (with a warning) and still listed in the truth table. Source
   lies \code{psite_offset} nt upstream (on its strand) occurs exactly once. The read is taken on the unspliced
   genome (reads across an exon junction use the genomic k-mer). Random simulated sequence is almost fully unique
   at k = 28; the mask matters for genomes with repeated sequence (duplicated or paralogous genes). Use for
-  simulated genomes of up to a few hundred Mb (8 bytes x 2 per position).}
+  simulated genomes of up to a few hundred Mb (8 bytes x 2 per position). The k-mer index is built once per
+  run and shared by all regions.}
  \item{"track"}{an external track: a GRanges (or the path of an .rds holding one) of the P-site positions that
   are NOT uniquely mappable, in the genome's coordinates (e.g. the exact human 28-mer track, P site = read start +
   12). Strand "*" masks both strands.}
 }
+Simplification: one read length (\code{k}) and one P-site offset (\code{psite_offset}) are used for every site,
+whereas real unique-mapper loss depends on the read-length mix of the library and the per-length offsets.
 The masked positions are written to \code{mappability_truth.tsv.gz}.
 }
 \examples{

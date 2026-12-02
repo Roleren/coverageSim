@@ -45,7 +45,7 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' \code{docs/PRESETS.md}.
 #'
 #' @param name "clean", "realistic", "noisy" or "realistic_v3" (a sketch, not the default: "realistic" plus the
-#'  opt-in hierarchical study / library profile, gene-level frame variation and k-mer mappability layers; see
+#'  opt-in hierarchical study / library profile and gene-level frame variation layers; see
 #'  \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
@@ -181,7 +181,7 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 }
 
 # Sketch of a next realistic preset (2026-11-30, NOT the default; Håkon has not decided on a default change):
-# "realistic" plus the three opt-in layers of hierarchical_profile.R with the values of
+# "realistic" plus two opt-in layers of hierarchical_profile.R (study profile, frame variation; no mappability) with the values of
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
@@ -190,12 +190,12 @@ realistic_v3_preset <- function() {
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",
-                         "alpha 8 per codon), gene-level frame-share variation (sd 0.15) and a 28-mer P-site",
-                         "mappability mask computed from the simulated genome.")
+                         "alpha 8 per codon) and gene-level frame-share variation (sd 0.15). No mappability mask",
+                         "(a random simulated genome is ~fully unique at 28 nt; add mappability_options('track', ...)",
+                         "for a real-genome track).")
   p$options <- c(p$options, list(
     coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, corr_length = 5, library_alpha = 8,
                                                       library_family = "gamma", library_corr_length = 0),
-    coverageSim.frame_variation = frame_variation_options(sd = 0.15),
-    coverageSim.mappability = mappability_options("genome", k = 28L, psite_offset = 12L)))
+    coverageSim.frame_variation = frame_variation_options(sd = 0.15)))
   structure(c(list(name = "realistic_v3"), p), class = "simulation_preset")
 }

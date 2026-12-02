@@ -133,11 +133,14 @@ frame_variation_options <- function(sd = 0, library_sd = 0, max_share = 0.9, reg
 #'   lies \code{psite_offset} nt upstream (on its strand) occurs exactly once. The read is taken on the unspliced
 #'   genome (reads across an exon junction use the genomic k-mer). Random simulated sequence is almost fully unique
 #'   at k = 28; the mask matters for genomes with repeated sequence (duplicated or paralogous genes). Use for
-#'   simulated genomes of up to a few hundred Mb (8 bytes x 2 per position).}
+#'   simulated genomes of up to a few hundred Mb (8 bytes x 2 per position). The k-mer index is built once per
+#'   run and shared by all regions.}
 #'  \item{"track"}{an external track: a GRanges (or the path of an .rds holding one) of the P-site positions that
 #'   are NOT uniquely mappable, in the genome's coordinates (e.g. the exact human 28-mer track, P site = read start +
 #'   12). Strand "*" masks both strands.}
 #' }
+#' Simplification: one read length (\code{k}) and one P-site offset (\code{psite_offset}) are used for every site,
+#' whereas real unique-mapper loss depends on the read-length mix of the library and the per-length offsets.
 #' The masked positions are written to \code{mappability_truth.tsv.gz}.
 #' @param source "none" (default), "genome" or "track".
 #' @param k integer read length for the k-mer test (1-32), default 28.
@@ -256,7 +259,7 @@ apply_frame_shift <- function(x, u) {
 # Mappability mask (TRUE = not uniquely mappable) of every row of a region table (one row per nucleotide of a
 # gene's site vector, in transcript order, column genes). The P site of a row is the row 3 * (1 - a_shift) rows
 # upstream in the same gene (decoding site = A site when a_shift = 0); rows without one are kept.
-mappability_row_mask <- function(dt, mp, genome_fasta = NULL, a_shift = 1L) {
+mappability_row_mask <- function(dt, mp, genome_fasta = NULL, a_shift = 1L, occ = NULL) {
   n <- nrow(dt)
   if (!n) return(logical(0))
   shift <- 3L * (1L - as.integer(a_shift))
@@ -277,11 +280,19 @@ mappability_row_mask <- function(dt, mp, genome_fasta = NULL, a_shift = 1L) {
     }
     hit <- paste(pchr, ppos, pstr) %in% key | paste(pchr, ppos, "*") %in% key
   } else {
-    occ <- kmer_occurrences(genome_fasta, pchr, ppos, pstr, mp$k, mp$psite_offset)
+    if (is.null(occ)) occ <- kmer_occurrences(genome_fasta, pchr, ppos, pstr, mp$k, mp$psite_offset)
     hit <- occ != 1L
   }
   masked[ok] <- hit
   masked
+}
+
+# P-site positions of the rows that have one (same order as in mappability_row_mask()).
+mappability_psite_queries <- function(dt, a_shift = 1L) {
+  n <- nrow(dt); shift <- 3L * (1L - as.integer(a_shift))
+  idx <- seq_len(n) - shift; ok <- idx >= 1L
+  ok[ok] <- dt$genes[idx[ok]] == dt$genes[ok]
+  list(chr = as.character(dt$seqnames[idx[ok]]), pos = dt$start[idx[ok]], strand = as.character(dt$strand[idx[ok]]))
 }
 
 # Number of genome positions (both strands) of the k-mer read whose P site is at (chr, pos, strand).
@@ -299,11 +310,21 @@ mappability_run_masks <- function(env, regions, genome_fasta, a_shift) {
   mp <- layer_option("mappability")
   if (is.null(mp)) return(NULL)
   out <- list(); truth <- list()
-  for (region in intersect(regions, mp$regions)) {
+  use <- Filter(function(region) {
     dt <- get0(paste0("dt_", region), envir = env, inherits = FALSE)
-    if (is.null(dt) || is.null(get0(paste0("seq_alpha_list_", region), envir = env, inherits = FALSE)) ||
-        is.null(dt$genes)) next
-    m <- mappability_row_mask(dt, mp, genome_fasta, a_shift)
+    !is.null(dt) && !is.null(get0(paste0("seq_alpha_list_", region), envir = env, inherits = FALSE)) && !is.null(dt$genes)
+  }, intersect(regions, mp$regions))
+  # "genome": one k-mer index for all regions (queries of every region in one call)
+  occ_by_region <- NULL
+  if (mp$source == "genome" && length(use)) {
+    q <- lapply(use, function(region) mappability_psite_queries(get(paste0("dt_", region), envir = env), a_shift))
+    occ <- kmer_occurrences(genome_fasta, unlist(lapply(q, `[[`, "chr")), unlist(lapply(q, `[[`, "pos")),
+                            unlist(lapply(q, `[[`, "strand")), mp$k, mp$psite_offset)
+    occ_by_region <- split(occ, factor(rep(use, vapply(q, function(z) length(z$pos), 1L)), levels = use))
+  }
+  for (region in use) {
+    dt <- get(paste0("dt_", region), envir = env)
+    m <- mappability_row_mask(dt, mp, genome_fasta, a_shift, occ = occ_by_region[[region]])
     g <- factor(dt$genes, levels = unique(dt$genes))
     out[[region]] <- split(m, g)
     if (any(m)) truth[[region]] <- data.table::data.table(

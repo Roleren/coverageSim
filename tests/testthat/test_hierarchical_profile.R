@@ -76,7 +76,7 @@ test_that("all new layers are off by default and validate their settings", {
   v3 <- simulation_preset("realistic_v3")
   expect_equal(v3$options$coverageSim.study_profile$alpha, 1.3)
   expect_equal(v3$options$coverageSim.frame_variation$sd, 0.15)
-  expect_equal(v3$options$coverageSim.mappability$source, "genome")
+  expect_null(v3$options$coverageSim.mappability)  # review 2026-12-02: no genome mask in the preset
   expect_equal(v3$coverage, simulation_preset("realistic")$coverage)
 })
 
@@ -208,6 +208,15 @@ test_that("k-mer occurrences count both strands, and masked sites get no reads",
   expect_equal(occ, c(2L, 2L, 2L, 1L, 0L))
   # the minus-strand read at 1-5 is ACGTT's reverse complement AACGT, which also occurs at 8; GTTCC is unique
   expect_equal(kmer_occurrences_cpp(seqs, 5L, c(1L, 1L), c(1L, 3L), c(TRUE, TRUE)), c(2L, 1L))
+  # a palindromic k-mer (fwd == revcomp) at one locus counts once (review 2026-12-02)
+  expect_equal(kmer_occurrences_cpp("CCAATTGG", 4L, 1L, 3L, FALSE), 1L)
+  # queries of several regions in one call give the same occurrences as separate calls (index built once per run)
+  fa <- tempfile(fileext = ".fa"); writeLines(c(">chr1", seqs), fa)
+  dt1 <- data.table::data.table(genes = 1L, seqnames = "chr1", start = 13:15, strand = "+")
+  q <- mappability_psite_queries(dt1, a_shift = 1L)
+  expect_equal(mappability_row_mask(dt1, mappability_options("genome", k = 5L, psite_offset = 0L), fa, a_shift = 1L,
+                                    occ = kmer_occurrences(fa, q$chr, q$pos, q$strand, 5L, 0L)),
+               mappability_row_mask(dt1, mappability_options("genome", k = 5L, psite_offset = 0L), fa, a_shift = 1L))
   # P-site rows of an A-site table are one codon upstream in the same gene
   dt <- data.table::data.table(genes = rep(1:2, each = 6), seqnames = "chr1", start = c(1:6, 11:16), strand = "+")
   tr <- GenomicRanges::GRanges("chr1", IRanges::IRanges(c(2, 12), width = 1), strand = "+")
