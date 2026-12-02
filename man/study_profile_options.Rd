@@ -53,7 +53,7 @@ where \eqn{w} is the consensus (all earlier layers), \eqn{S} the study factor an
 with mean 1. It is meant to replace the site-level zero mask (\code{codon_bias_options(zero_prob)}): the zeros then
 come from the low tail of the study and library factors and depend on depth as in real data. The two are
 independent switches: with both set, the zero mask is applied on top (hard zeros); leave \code{zero_prob = 0}
-(as \code{realistic_v3} does) to use the profile alone.
+(as \code{realistic_heterogeneous_multistudy} does) to use the profile alone.
 }
 \details{
 Families (same for \code{family} and \code{library_family}):

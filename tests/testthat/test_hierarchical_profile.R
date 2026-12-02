@@ -70,14 +70,16 @@ test_that("all new layers are off by default and validate their settings", {
   expect_error(frame_variation_options(sd = -0.1))
   expect_error(mappability_options("genome", k = 40))
   expect_error(mappability_options("track", track = 1))
-  # realistic_v3 is a separate preset; the default preset is unchanged
+  # realistic_heterogeneous_multistudy is a separate preset; the default preset is unchanged
   expect_equal(simulation_preset()$name, "realistic")
   expect_null(simulation_preset()$options$coverageSim.study_profile)
-  v3 <- simulation_preset("realistic_v3")
+  v3 <- simulation_preset("realistic_heterogeneous_multistudy")
   expect_equal(v3$options$coverageSim.study_profile$alpha, 1.3)
   expect_equal(v3$options$coverageSim.frame_variation$sd, 0.15)
   expect_null(v3$options$coverageSim.mappability)  # review 2026-12-02: no genome mask in the preset
   expect_equal(v3$coverage, simulation_preset("realistic")$coverage)
+  expect_warning(old <- simulation_preset("realistic_v3"), "deprecated")
+  expect_equal(old$name, "realistic_heterogeneous_multistudy")
 })
 
 test_that("with all layers off the simulation is identical to origin/master (9a60d19)", {

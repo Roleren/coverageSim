@@ -29,7 +29,7 @@ All settings below are opt-in: with none of them set, every simulation is identi
 | S12 | `options(coverageSim.codon_dwell = ...)`: `codon_dwell_options()`, `codon_dwell_preset()`, `assign_dwell_groups()`, `library_dwell_profile()` | off | `codon_dwell_preset("human")` + `assign_dwell_groups()` |
 | S13 | `codon_bias_options(pp_stall, pp_stall_take, pp_stall_peak, pro_run, pro_run_factor, pause_sharp, pause_flank_width, pause_flank_take)` | off | `codon_bias_preset("human")` |
 | S14 | `codon_bias_options(sharpen = "contrast", contrast_mean, contrast_sd, smooth, field = residual_field_options(field_var, field_scales, shared, gene_sd, smear, gc_bias, study_unit))` | off | `codon_bias_preset("human_v2")` (+ `field$gc_bias = TRUE` for M22) |
-| DMN (11-30) | `study_profile_options()`, `frame_variation_options()`, `mappability_options()` | off | `simulation_preset("realistic_v3")` (sketch) |
+| DMN (11-30) | `study_profile_options()`, `frame_variation_options()`, `mappability_options()` | off | `simulation_preset("realistic_heterogeneous_multistudy")` (sketch) |
 
 Truth tables written next to the libraries: `<library>_ground_truth.tsv` (`ground_truth = TRUE`),
 `<library>_spike_truth.tsv` (S11), `utr3_features.tsv` (S10), `codon_dwell_profiles.tsv` (S12).

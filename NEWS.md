@@ -1,9 +1,13 @@
 # coverageSim (development version)
 
+* Preset `realistic_v3` renamed to `realistic_heterogeneous_multistudy` (adds gene-level frame variation and a
+  study / library codon profile; matters mostly for designs with several studies, conditions or replicates).
+  `simulation_preset("realistic_v3")` still works as a deprecated alias and warns.
+
 * Opt-in layers (default off, output unchanged): `study_profile_options()` (hierarchical consensus -> study ->
   library codon profile, per-codon library noise), `frame_variation_options()` (gene-level frame-share variation),
   `mappability_options()` (k-mer uniqueness mask of P sites, C++ `kmer_occurrences_cpp()`, or an external track),
-  with truth tables per layer, and the preset sketch `simulation_preset("realistic_v3")` (not the default).
+  with truth tables per layer, and the preset sketch `simulation_preset("realistic_heterogeneous_multistudy")` (not the default).
 * `simulate_raw_reads()`: raw FASTQ with a per-read truth table from footprints
   (drawn from sequences, given as a table, or a coverageSim library as genomic
   ranges). Adds 5' / 3' UMIs and fixed barcodes, untemplated bases, poly(A) tail,

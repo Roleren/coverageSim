@@ -4,10 +4,12 @@
 \alias{simulation_preset}
 \title{Simulation difficulty presets: clean, realistic and noisy}
 \usage{
-simulation_preset(name = c("realistic", "clean", "noisy", "realistic_v3"))
+simulation_preset(
+  name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy")
+)
 }
 \arguments{
-\item{name}{"clean", "realistic", "noisy" or "realistic_v3" (a sketch, not the default: "realistic" plus the
+\item{name}{(the old name "realistic_v3" still works but is deprecated and warns) "clean", "realistic", "noisy" or "realistic_heterogeneous_multistudy" (a sketch, not the default: "realistic" plus the
 opt-in hierarchical study / library profile and gene-level frame variation layers; see
 \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).}
 }

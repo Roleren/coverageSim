@@ -123,7 +123,7 @@ gene-specific share of the site signal by one nucleotide (shared by all librarie
 `mappability_options()` gives P sites with a non-unique k-mer read no reads (computed from the simulated genome in C++
 or taken from an external track). Truth: `<library>_<region>_layer_truth.tsv.gz`, `frame_variation_truth.tsv`,
 `<library>_<region>_frame_truth.tsv`, `mappability_truth.tsv.gz`, `layer_settings.tsv`. A preset sketch that turns
-them on, `simulation_preset("realistic_v3")`, is not the default; see `docs/PRESETS.md`.
+them on, `simulation_preset("realistic_heterogeneous_multistudy")`, is not the default; see `docs/PRESETS.md`.
 
 ## Learn end biases independently of the simulation inputs
 

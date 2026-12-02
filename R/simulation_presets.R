@@ -44,7 +44,7 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' and gene architectures with more uORFs. Where each preset falls relative to real human libraries:
 #' \code{docs/PRESETS.md}.
 #'
-#' @param name "clean", "realistic", "noisy" or "realistic_v3" (a sketch, not the default: "realistic" plus the
+#' @param name (the old name "realistic_v3" still works but is deprecated and warns) "clean", "realistic", "noisy" or "realistic_heterogeneous_multistudy" (a sketch, not the default: "realistic" plus the
 #'  opt-in hierarchical study / library profile and gene-level frame variation layers; see
 #'  \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
@@ -63,9 +63,14 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 #' p <- simulation_preset("clean")
 #' p$description
 #' names(p$coverage)
-simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_v3")) {
+simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy")) {
+  if (length(name) == 1L && identical(name, "realistic_v3")) {
+    .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
+                            "simulation_preset('realistic_heterogeneous_multistudy')."))
+    name <- "realistic_heterogeneous_multistudy"
+  }
   name <- match.arg(name)
-  if (name == "realistic_v3") return(realistic_v3_preset())
+  if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset())
   real <- realistic_rfp_settings()
   geo <- real$fragment_geometry
   v2 <- codon_bias_preset("human_v2")
@@ -185,7 +190,7 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
-realistic_v3_preset <- function() {
+realistic_heterogeneous_multistudy_preset <- function() {
   p <- unclass(simulation_preset("realistic"))
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
@@ -197,5 +202,5 @@ realistic_v3_preset <- function() {
     coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, corr_length = 5, library_alpha = 8,
                                                       library_family = "gamma", library_corr_length = 0),
     coverageSim.frame_variation = frame_variation_options(sd = 0.15)))
-  structure(c(list(name = "realistic_v3"), p), class = "simulation_preset")
+  structure(c(list(name = "realistic_heterogeneous_multistudy"), p), class = "simulation_preset")
 }

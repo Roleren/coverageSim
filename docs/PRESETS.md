@@ -53,9 +53,9 @@ almost every real library, including the ultraperiodic track, so even "noisy" is
 codons (the human_v2 calibration targets windows; real codon variance also includes mappability gaps, isoforms and
 other effects the simulator lacks). No preset produces the < 25 nt reads of real libraries except "noisy".
 
-## Sketch: `realistic_v3` (not the default)
+## Sketch: `realistic_heterogeneous_multistudy` (not the default)
 
-`simulation_preset("realistic_v3")` = "realistic" plus two opt-in layers (2026-11-30; Håkon has not decided on a
+`simulation_preset("realistic_heterogeneous_multistudy")` = "realistic" plus two opt-in layers (2026-11-30; Håkon has not decided on a
 default change, so "realistic" is unchanged): `study_profile_options("gamma", alpha = 1.3, corr_length = 5,
 library_alpha = 8)` (hierarchical consensus -> study -> library codon profile), `frame_variation_options(sd = 0.15)`
 (gene-level frame share). The mappability layer is not in the preset (review 2026-12-02: on a random simulated genome
@@ -67,7 +67,7 @@ correlation ~5 codons, library alpha 4-10) and backclaude t64 / t69 (gene frame 
 Small-scale check with the DMN analysis metrics (250 genes, human lengths, 2 studies x 2 replicates, 3.5 P-sites
 per codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md`):
 
-| metric | realistic (human_v2) | realistic_v3 | real |
+| metric | realistic (human_v2) | realistic_heterogeneous_multistudy | real |
 | --- | --- | --- | --- |
 | replicate beta-binomial rho, 1 / 5 / 30 codons | 0.043 / 0.025 / 0.008 | 0.046 / 0.031 / 0.011 | 0.060 / 0.028 / 0.006 |
 | cross-study rho (codon) | 0.039 | 0.23 | 0.25-0.30 |
@@ -78,7 +78,7 @@ Per-nucleotide Dirichlet vs library factor (review 2026-12-02: does `library_alp
 `dmn_alpha_scale`?). Same setup, deep, `dmn_alpha_scale` 6 (v3) / 12 / 24: replicate rho at 1 codon 0.046 / 0.043 /
 0.039, at 5 codons 0.031 / 0.030 / 0.028, at 30 codons 0.011 / 0.010 / 0.008 (real 0.060 / 0.028 / 0.006); zero
 codons at 10-30 reads per codon 0.071 / 0.065 / 0.053 (real 0.099). Less per-nucleotide noise fixes the pooled excess
-only partly and moves the 1-codon rho and the zeros away from real data, so `realistic_v3` keeps 6. The pooled excess
+only partly and moves the 1-codon rho and the zeros away from real data, so `realistic_heterogeneous_multistudy` keeps 6. The pooled excess
 is more likely codon-shared noise that real libraries lack at 30 codons; revisit with the study-specific alpha.
 
 Remaining gap: zeros at >= 10 reads per codon. In real data 27-48% of those are non-unique P-site 28-mers, which a
