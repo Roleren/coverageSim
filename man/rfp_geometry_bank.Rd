@@ -4,7 +4,10 @@
 \alias{rfp_geometry_bank}
 \title{Multi-library read geometry bank of human Ribo-seq libraries}
 \usage{
-rfp_geometry_bank()
+rfp_geometry_bank(wide = FALSE)
+}
+\arguments{
+\item{wide}{logical, FALSE (default) the original bank (frame 0 >= 0.6), TRUE the wide bank (frame 0 >= 0.4).}
 }
 \value{
 a list: \code{source} (text), \code{site_reference} ("a_site"), \code{bank} (study, run,
@@ -19,6 +22,10 @@ own P-site shift, >= 1e6 CDS reads, >= 6 lengths, pooled frame 0 >= 0.6). For a 
 frame shares f0/f1/f2 the A-site offset a = -o + 3 gets f0, a - 1 gets f1 and a + 1 gets f2. Lengths the
 library's shifting did not accept (weak periodicity, mostly >= 31 nt) are absent, so long reads are rarer than
 in whole-library length distributions. Built by \code{analysis/geometry_bank/build_geometry_bank.R}.
+The wide bank (\code{wide = TRUE}, \code{inst/extdata/rfp_geometry_bank_human_wide.rds}) is built the same way with
+pooled frame 0 >= 0.4 instead of 0.6: 909 libraries from 472 studies, frame 0 0.40-0.88 (median 0.57), so it covers
+the real range (source libraries p10 / median / p90 0.43 / 0.58 / 0.75). Used by
+\code{realistic_rfp_settings(frame_spread = TRUE)}.
 }
 \examples{
 b <- rfp_geometry_bank()

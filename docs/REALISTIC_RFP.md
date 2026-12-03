@@ -21,6 +21,28 @@ with >= 5% of the length's best in-frame fraction). Its length shares are from a
 fragments included: SRR12651187 is a 2-5A / RNase L study), which makes them bimodal (26 and 31 nt) while its CDS
 reads peak at 29 nt. Frame bias for both: `learn_end_bias(by_length = TRUE)$frame_bias` of SRR12651187 at 0.25.
 
+## Frame spread between studies (opt-in, 2026-12-03)
+
+`realistic_rfp_settings(frame_spread = TRUE)` / `simulation_preset("realistic", frame_spread = TRUE)` (also
+`"realistic_heterogeneous_multistudy"`): every simulated library gets the frame-0 share of its real bank library, so
+simulated studies differ in periodicity like real ones. Default off; the defaults are unchanged.
+
+- **Why**: with the default settings simulated frame 0 hardly follows the bank library (sim = 0.32 + 0.38 x bank
+  frame 0; 5 studies 0.59-0.62 for bank libraries 0.73-0.80). The bank geometry already carries each library's
+  measured frame leakage (offsets -1 / +1, RNase smear included); the default RNase kernel `c(0.5, 2, 1, 10, 2, 1,
+  0.5)` moves 35% of the signal out of frame on top of it, and the SRR12651187 frame bias pulls every library toward
+  the same profile.
+- **What it changes**: (1) the wide bank `rfp_geometry_bank(wide = TRUE)`: same build with pooled frame 0 >= 0.4
+  instead of 0.6 (`Rscript analysis/geometry_bank/build_geometry_bank.R 0.4`; 909 libraries from 472 studies, frame 0
+  0.40-0.88, median 0.57; source libraries p10 / median / p90 0.43 / 0.58 / 0.75); (2) no frame bias table; (3) a
+  frame-keeping RNase kernel `c(0.5, 0, 0, 10, 0, 0, 0.5)` (smear only at +-3 nt).
+- **Result** (400 genes, 1 library per draw, P-site offsets chosen per length by max frame 0, 1e5 P-sites; 10 draws):
+  "realistic" frame 0 0.41-0.74 (p10 / median / p90 0.43 / 0.55 / 0.71), slope 0.97 against the bank library, mean
+  difference +0.005. "realistic_heterogeneous_multistudy": 0.39-0.66 (before 0.48-0.58), slope 0.76: its gene-level
+  frame variation (sd 0.15) moves about 12% of each gene's signal out of frame on top of the bank's leakage, which
+  already contains real gene-level variation.
+- "clean" and "noisy" are not affected (own geometry, own RNase kernel).
+
 ## Narrower window band than real (conservative false-flag test)
 With these settings the simulated replicate window noise is below real at E >= 50 (rel sd .09/.08/.07 vs real .16/.14/.18)
 because real data has extra library-specific density noise that the knobs cannot add without also moving the frame.

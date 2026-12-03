@@ -8,7 +8,8 @@ realistic_rfp_settings(
   frame_strength = 0.25,
   geometry = c("bank", "legacy_SRR12651187"),
   geometry_unit = c("study", "library"),
-  geometry_seed = 1L
+  geometry_seed = 1L,
+  frame_spread = FALSE
 )
 }
 \arguments{
@@ -20,9 +21,18 @@ realistic_rfp_settings(
 geometry).}
 
 \item{geometry_seed}{integer, seed of the bank assignment (deterministic from library and study names).}
+
+\item{frame_spread}{logical (opt-in, default FALSE; needs \code{geometry = "bank"}). TRUE gives every simulated
+library the frame-0 share of its real bank library, so simulated studies differ like real ones: the wide bank
+(\code{rfp_geometry_bank(wide = TRUE)}, pooled frame 0 >= 0.4, real p10-p90 0.43-0.75), no extra frame bias (the
+bank's frame leakage, offsets -1/+1, is the library's measured frame profile, RNase smear included) and an RNase
+kernel that keeps the frame (\code{c(0.5, 0, 0, 10, 0, 0, 0.5)}: the default kernel's +-1 / +-2 nt smear moves 35\%
+of the signal out of frame on top of the bank's own leakage). Simulated frame 0 then equals the bank library's
+(slope 1.00, 8 libraries 0.61-0.80); without it the simulation compresses it (0.32 + 0.38 x bank frame 0).}
 }
 \value{
-a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry}, to pass with
+a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry} (with \code{frame_spread = TRUE} also
+ \code{rnase_bias}), to pass with
  \code{do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))}. \code{dmn_gdm_scale} stays at its default 1.
 }
 \description{

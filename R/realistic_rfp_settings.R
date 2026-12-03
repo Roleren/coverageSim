@@ -29,7 +29,15 @@
 #' @param geometry_unit "study" (default) or "library": how bank geometries are assigned (ignored for the legacy
 #'  geometry).
 #' @param geometry_seed integer, seed of the bank assignment (deterministic from library and study names).
-#' @return a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry}, to pass with
+#' @param frame_spread logical (opt-in, default FALSE; needs \code{geometry = "bank"}). TRUE gives every simulated
+#'  library the frame-0 share of its real bank library, so simulated studies differ like real ones: the wide bank
+#'  (\code{rfp_geometry_bank(wide = TRUE)}, pooled frame 0 >= 0.4, real p10-p90 0.43-0.75), no extra frame bias (the
+#'  bank's frame leakage, offsets -1/+1, is the library's measured frame profile, RNase smear included) and an RNase
+#'  kernel that keeps the frame (\code{c(0.5, 0, 0, 10, 0, 0, 0.5)}: the default kernel's +-1 / +-2 nt smear moves 35\%
+#'  of the signal out of frame on top of the bank's own leakage). Simulated frame 0 then equals the bank library's
+#'  (slope 1.00, 8 libraries 0.61-0.80); without it the simulation compresses it (0.32 + 0.38 x bank frame 0).
+#' @return a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry} (with \code{frame_spread = TRUE} also
+#'  \code{rnase_bias}), to pass with
 #'  \code{do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))}. \code{dmn_gdm_scale} stays at its default 1.
 #' @examples
 #' options(coverageSim.codon_bias = codon_bias_preset("realistic"))
@@ -38,8 +46,13 @@
 #' legacy <- realistic_rfp_settings(geometry = "legacy_SRR12651187")
 #' @export
 realistic_rfp_settings <- function(frame_strength = 0.25, geometry = c("bank", "legacy_SRR12651187"),
-                                   geometry_unit = c("study", "library"), geometry_seed = 1L) {
+                                   geometry_unit = c("study", "library"), geometry_seed = 1L,
+                                   frame_spread = FALSE) {
   geometry <- match.arg(geometry); geometry_unit <- match.arg(geometry_unit)
+  if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
+    stop("frame_spread must be TRUE or FALSE")
+  }
+  if (frame_spread && geometry != "bank") stop("frame_spread = TRUE needs geometry = 'bank'")
   learned <- legacy_rfp_geometry()
   fg <- list(
     source = "learned",
@@ -49,13 +62,22 @@ realistic_rfp_settings <- function(frame_strength = 0.25, geometry = c("bank", "
                       strength = frame_strength)
   )
   if (geometry == "bank") {
-    bank <- rfp_geometry_bank()
+    bank <- rfp_geometry_bank(wide = frame_spread)
     fg$distribution <- data.table::as.data.table(bank$median)
     fg$geometry_bank <- list(table = data.table::as.data.table(bank$bank), unit = geometry_unit,
                              seed = as.integer(geometry_seed))
   }
+  if (frame_spread) {
+    fg$frame_bias <- list(source = "none")
+    return(list(dmn_alpha_scale = 6, fragment_geometry = fg,
+                rnase_bias = list(RFP = frame_keeping_rnase_kernel(), RNA = 1, CAGE = 1, PAS = 1)))
+  }
   list(dmn_alpha_scale = 6, fragment_geometry = fg)
 }
+
+# RNase kernel of frame_spread = TRUE: the default kernel c(0.5, 2, 1, 10, 2, 1, 0.5) without its +-1 / +-2 nt
+# weights, so the smear stays in frame (the bank geometry already carries each library's measured frame leakage).
+frame_keeping_rnase_kernel <- function() c(0.5, 0, 0, 10, 0, 0, 0.5)
 
 legacy_rfp_geometry <- function() {
   path <- system.file("extdata", "realistic_rfp_geometry_SRR12651187.rds", package = "coverageSim")
@@ -71,6 +93,11 @@ legacy_rfp_geometry <- function() {
 #' frame shares f0/f1/f2 the A-site offset a = -o + 3 gets f0, a - 1 gets f1 and a + 1 gets f2. Lengths the
 #' library's shifting did not accept (weak periodicity, mostly >= 31 nt) are absent, so long reads are rarer than
 #' in whole-library length distributions. Built by \code{analysis/geometry_bank/build_geometry_bank.R}.
+#' The wide bank (\code{wide = TRUE}, \code{inst/extdata/rfp_geometry_bank_human_wide.rds}) is built the same way with
+#' pooled frame 0 >= 0.4 instead of 0.6: 909 libraries from 472 studies, frame 0 0.40-0.88 (median 0.57), so it covers
+#' the real range (source libraries p10 / median / p90 0.43 / 0.58 / 0.75). Used by
+#' \code{realistic_rfp_settings(frame_spread = TRUE)}.
+#' @param wide logical, FALSE (default) the original bank (frame 0 >= 0.6), TRUE the wide bank (frame 0 >= 0.4).
 #' @return a list: \code{source} (text), \code{site_reference} ("a_site"), \code{bank} (study, run,
 #'  fragment_length, site_offset, probability; sums to 1 per run), \code{libraries} (study, run, cds_reads, frame0,
 #'  n_lengths, mode_length) and \code{median} (the bank median geometry: median length share, most common offset
@@ -79,9 +106,11 @@ legacy_rfp_geometry <- function() {
 #' @examples
 #' b <- rfp_geometry_bank()
 #' nrow(b$libraries)
-rfp_geometry_bank <- function() {
-  path <- system.file("extdata", "rfp_geometry_bank_human.rds", package = "coverageSim")
-  if (!nzchar(path)) stop("rfp_geometry_bank_human.rds not found in the coverageSim installation", call. = FALSE)
+rfp_geometry_bank <- function(wide = FALSE) {
+  if (!is.logical(wide) || length(wide) != 1L || is.na(wide)) stop("wide must be TRUE or FALSE")
+  file <- if (wide) "rfp_geometry_bank_human_wide.rds" else "rfp_geometry_bank_human.rds"
+  path <- system.file("extdata", file, package = "coverageSim")
+  if (!nzchar(path)) stop(file, " not found in the coverageSim installation", call. = FALSE)
   readRDS(path)
 }
 

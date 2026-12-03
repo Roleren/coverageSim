@@ -20,6 +20,13 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | Fragment geometry | bank median (497 human libraries) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
 | Technical artefacts | none (ofst output) | 15% multimapped molecules (1 secondary) | 35% multimapped (2 secondaries), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
 
+## Frame spread between studies (opt-in, 2026-12-03)
+
+`simulation_preset("realistic" | "realistic_heterogeneous_multistudy", frame_spread = TRUE)`: frame 0 of every
+simulated library follows its real bank library (wide bank, frame 0 >= 0.4; no frame bias; frame-keeping RNase
+kernel). Realistic over 10 draws: 0.41-0.74 (default settings, 8 draws: 0.51-0.62, compressed toward 0.6). Details and
+numbers: `docs/REALISTIC_RFP.md`, "Frame spread between studies".
+
 ## Noisy read geometry (2026-12-02)
 
 `simulation_preset("noisy")` draws read geometry like "realistic": the geometry bank assigns every simulated library

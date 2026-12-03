@@ -80,6 +80,10 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #'  offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
 #'  table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
 #'  its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).
+#' @param frame_spread logical, opt-in (default FALSE) for "realistic" and "realistic_heterogeneous_multistudy"
+#'  (ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
+#'  gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
+#'  vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
 #'  \code{count_tables} (\code{simCountTables()}), \code{regions} (\code{simCountTablesRegions()}) and
@@ -97,7 +101,7 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #' p$description
 #' names(p$coverage)
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
-                              noisy_geometry = c("bank", "legacy_SRR12651187")) {
+                              noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -105,8 +109,13 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   }
   name <- match.arg(name)
   noisy_geometry <- match.arg(noisy_geometry)
-  if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset())
+  if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
+    stop("frame_spread must be TRUE or FALSE")
+  }
+  if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset(frame_spread))
   real <- realistic_rfp_settings()
+  # opt-in frame spread: realistic only (clean and noisy keep the original bank and their own RNase kernels)
+  if (isTRUE(frame_spread) && name == "realistic") real <- realistic_rfp_settings(frame_spread = TRUE)
   geo <- real$fragment_geometry
   # clean: one offset per length of the bank median; noisy: bank geometry per study, widened (or the legacy spread)
   v2 <- codon_bias_preset("human_v2")
@@ -143,9 +152,14 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       technical_artifacts = NULL)),
     realistic = list(
       description = paste("Calibrated human setting: codon_bias_preset('human_v2'), realistic_rfp_settings()",
-                          "(read geometry of one of 497 real human libraries per simulated library, from the",
-                          "geometry bank; frame bias of SRR12651187), utr3_preset('human'), B1 region",
-                          "shares (median of 757 human libraries), 15% multimapped reads."),
+                          if (isTRUE(frame_spread)) {
+                            paste("(frame_spread: read geometry and frame-0 share of one of 909 real human libraries per",
+                                  "simulated library, from the wide geometry bank; frame-keeping RNase kernel),")
+                          } else {
+                            paste("(read geometry of one of 497 real human libraries per simulated library, from the",
+                                  "geometry bank; frame bias of SRR12651187),")
+                          },
+                          "utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads."),
       options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
       genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
@@ -235,8 +249,8 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
-realistic_heterogeneous_multistudy_preset <- function() {
-  p <- unclass(simulation_preset("realistic"))
+realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE) {
+  p <- unclass(simulation_preset("realistic", frame_spread = frame_spread))
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",

@@ -6,7 +6,8 @@
 \usage{
 simulation_preset(
   name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
-  noisy_geometry = c("bank", "legacy_SRR12651187")
+  noisy_geometry = c("bank", "legacy_SRR12651187"),
+  frame_spread = FALSE
 )
 }
 \arguments{
@@ -20,6 +21,11 @@ reads moved to each neighbouring offset (+-1 nt) and 8\% extra 20-24 nt reads at
 offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
 table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
 its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).}
+
+\item{frame_spread}{logical, opt-in (default FALSE) for "realistic" and "realistic_heterogeneous_multistudy"
+(ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
+gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
+vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
