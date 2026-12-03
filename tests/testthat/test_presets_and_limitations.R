@@ -29,7 +29,7 @@ test_that("the three presets exist, validate and order their difficulty knobs", 
   expect_true(mm[["clean"]] < mm[["realistic"]] && mm[["realistic"]] < mm[["noisy"]])
   expect_equal(normalize_technical_artifacts(ps$clean$coverage$technical_artifacts)$spike_sites, 0L)
   expect_gt(normalize_technical_artifacts(ps$noisy$coverage$technical_artifacts)$spike_sites, 0L)
-  expect_false(codon_bias_options_from(ps$clean)$field$active)
+  expect_false(codon_bias_options_from(simulation_preset("clean", clean_model = "legacy"))$field$active)
   expect_true(codon_bias_options_from(ps$noisy)$field$gc_bias)
   expect_output(print(ps$noisy), "noisy")
   expect_error(simulation_preset("bogus"))
@@ -108,8 +108,8 @@ test_that("noisy draws read geometry from the bank per study and widens it; lega
   expect_error(simulation_preset("noisy", noisy_geometry = "bogus"))
 })
 
-test_that("noisy codon preset is human_v2 plus documented extra noise; clean has no pauses", {
-  v2 <- codon_bias_preset("human_v2"); nz <- codon_bias_preset("noisy"); cl <- codon_bias_preset("clean")
+test_that("noisy codon preset is human_v2 plus documented extra noise; legacy clean has no pauses", {
+  v2 <- codon_bias_preset("human_v2"); nz <- codon_bias_preset("noisy"); cl <- codon_bias_preset("clean_legacy")
   expect_equal(nz$field$field_var, 2 * v2$field$field_var)
   expect_true(nz$field$gc_bias); expect_equal(nz$zero_prob, 0.3)
   expect_equal(cl$pause_sd, 0); expect_null(cl$field)

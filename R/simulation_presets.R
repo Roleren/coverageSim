@@ -13,6 +13,24 @@ single_offset_geometry <- function(distribution) {
   best[]
 }
 
+#' Read geometry of the human ultraperiodic track
+#'
+#' Read-length shares and A-site offsets (with frame leakage as offsets -1 / +1) of the human ultraperiodic merged
+#' track: the library x read-length pairs with about 90\% frame 0 or more, read-weighted (mostly 28-29 nt, 3\% 21 nt;
+#' pooled frame 0 0.91). Built by \code{analysis/geometry_bank/build_ultraperiodic_geometry.R} from the same stored
+#' frame table as \code{\link{rfp_geometry_bank}}. Used by \code{simulation_preset("clean")}.
+#' @return a list: \code{source}, \code{site_reference} ("a_site"), \code{distribution} (fragment_length,
+#'  site_offset, probability), \code{libraries} (study, run, cds_reads, frame0, lengths) and \code{frame0}.
+#' @export
+#' @examples
+#' u <- ultraperiodic_rfp_geometry()
+#' u$frame0
+ultraperiodic_rfp_geometry <- function() {
+  path <- system.file("extdata", "rfp_geometry_ultraperiodic_human.rds", package = "coverageSim")
+  if (!nzchar(path)) stop("rfp_geometry_ultraperiodic_human.rds not found in the coverageSim installation", call. = FALSE)
+  readRDS(path)
+}
+
 # Fragment geometry with a flat offset spread (noisy preset): every length keeps its offsets and gets the two
 # neighbouring offsets, with the off-peak offsets lifted to `floor` of the length's best offset, and an extra
 # short-read tail (20-24 nt, offsets 8-12) carrying `short_share` of the reads.
@@ -80,6 +98,11 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #'  offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
 #'  table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
 #'  its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).
+#' @param clean_model the "clean" preset (ignored by the others): "ultraperiodic" (default since 2026-12-03; read
+#'  geometry of the human ultraperiodic track, \code{ultraperiodic_rfp_geometry()}, with a frame-keeping narrow RNase
+#'  kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength; weak 3'UTR layer, plateau_prob
+#'  half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
+#'  \code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.
 #' @param frame_spread logical, opt-in (default FALSE) for "realistic" and "realistic_heterogeneous_multistudy"
 #'  (ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
 #'  gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
@@ -101,7 +124,8 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #' p$description
 #' names(p$coverage)
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
-                              noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE) {
+                              noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE,
+                              clean_model = c("ultraperiodic", "legacy")) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -109,6 +133,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   }
   name <- match.arg(name)
   noisy_geometry <- match.arg(noisy_geometry)
+  clean_model <- match.arg(clean_model)
   if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
     stop("frame_spread must be TRUE or FALSE")
   }
@@ -117,7 +142,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   # opt-in frame spread: realistic only (clean and noisy keep the original bank and their own RNase kernels)
   if (isTRUE(frame_spread) && name == "realistic") real <- realistic_rfp_settings(frame_spread = TRUE)
   geo <- real$fragment_geometry
-  # clean: one offset per length of the bank median; noisy: bank geometry per study, widened (or the legacy spread)
+  # clean: ultraperiodic track geometry (legacy: one offset per length of the bank median); noisy: bank geometry per
+  # study, widened (or the legacy spread)
   v2 <- codon_bias_preset("human_v2")
   b1 <- list(leader = list(RFP = 0.025, RNA = 0.3, CAGE = 1, PAS = 0),
              cds = list(RFP = 0.938, RNA = 0.4, CAGE = 0, PAS = 0),
@@ -136,11 +162,28 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
     r
   }
   p <- switch(name,
-    clean = list(
-      description = paste("Easier than real data: one P-site offset per read length (bank median lengths) and a narrow RNase kernel",
-                          "(frame 0 ~0.9 like the ultraperiodic human libraries), mild codon dwell without pauses or residual field,",
-                          "low gene dispersion, 98% CDS reads, no spikes, no multimapping."),
+    clean = if (clean_model == "ultraperiodic") list(
+      description = paste("Easier than real data: read geometry of the human ultraperiodic track (frame 0 0.91, mostly",
+                          "28-29 nt) with a frame-keeping narrow RNase kernel, codon layer human_v2 turned down (pauses,",
+                          "contrast and residual field at half strength), weak 3'UTR layer, low gene dispersion, 98% CDS",
+                          "reads, no spikes, no multimapping."),
       options = list(coverageSim.codon_bias = codon_bias_preset("clean"),
+                     coverageSim.utr3 = utils::modifyList(utr3_preset("human"),
+                                                          list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
+      genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
+      count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
+      regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008), region_dmn_concentration = 50),
+      coverage = list(dmn_alpha_scale = 30,
+                      # the clean kernel without its +-1 / +-2 nt weights: the ultraperiodic geometry already carries
+                      # the track's measured frame leakage (as frame_spread does for realistic)
+                      rnase_bias = list(RFP = c(0.05, 0, 0, 10, 0, 0, 0.05), RNA = 1, CAGE = 1, PAS = 1),
+                      fragment_geometry = with_geometry(geo, ultraperiodic_rfp_geometry()$distribution),
+                      technical_artifacts = NULL)) else list(
+      description = paste("Easier than real data (legacy clean, before 2026-12-03): one P-site offset per read length (bank",
+                          "median lengths) and a narrow RNase kernel (frame 0 ~0.9 like the ultraperiodic human libraries),",
+                          "mild codon dwell without pauses or residual field, low gene dispersion, 98% CDS reads, no spikes,",
+                          "no multimapping."),
+      options = list(coverageSim.codon_bias = codon_bias_preset("clean_legacy"),
                      coverageSim.utr3 = list()),
       genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),

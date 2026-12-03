@@ -13,12 +13,28 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | Gene dispersion `dispMeanRel` | 1/x + 0.001 | 4/x + 0.01 | 8/x + 0.4 |
 | RFP regions leader / CDS / trailer / uORF | 0.006 / 0.98 / 0.006 / 0.008 | 0.025 / 0.938 / 0.017 / 0.02 (B1) | 0.09 / 0.75 / 0.13 / 0.03 |
 | Region DMN concentration | 50 | 1 | 0.5 |
-| Codon layer | `codon_bias_preset("clean")`: per-genome dwell, fixed sharpening, no pauses, no field | `"human_v2"` | `"noisy"`: human_v2 + pause_sd 1.0, zero mask 0.3, field variances x2 (50% shared, gene sd 0.8), wider smear, footprint GC bias |
-| 3'UTR layer | off | `utr3_preset("human")` | human, plateau_prob 0.12 |
+| Codon layer | `codon_bias_preset("clean")`: human_v2 at half strength (pause_sd 0.375, contrast sd 0.075, field variances / 2, gene sd 0.31) | `"human_v2"` | `"noisy"`: human_v2 + pause_sd 1.0, zero mask 0.3, field variances x2 (50% shared, gene sd 0.8), wider smear, footprint GC bias |
+| 3'UTR layer | human, plateau_prob 0.0225 (half) | `utr3_preset("human")` | human, plateau_prob 0.12 |
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
-| RNase kernel (RFP) | 0.05, 0.4, 0.05, **10**, 0.4, 0.05, 0.05 | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
-| Fragment geometry | bank median (497 human libraries) collapsed to the best offset per length, no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
+| RNase kernel (RFP) | 0.05, 0, 0, **10**, 0, 0, 0.05 (frame-keeping) | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
+| Fragment geometry | human ultraperiodic track (`ultraperiodic_rfp_geometry()`: 155 libraries / 31 studies, frame 0 0.91, 28-29 nt 96%, 21 nt 3%), no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
 | Technical artefacts | none (ofst output) | 15% multimapped molecules (1 secondary) | 35% multimapped (2 secondaries), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
+
+## Clean preset since 2026-12-03
+
+"clean" is now built like "noisy", in the opposite direction: the codon layer is human_v2 turned down
+(`codon_bias_preset("clean")`, half strength), so clean / realistic / noisy are one model family differing only in
+strength. Its read geometry is learned from the human ultraperiodic merged track (`ultraperiodic_rfp_geometry()`,
+`analysis/geometry_bank/build_ultraperiodic_geometry.R`) with a frame-keeping narrow RNase kernel; the 3'UTR layer is
+on at half the human plateau rate. Measured (1000 genes, 2 seeds x 2 replicates, metric code below): frame 0
+0.908-0.909 (former clean 0.917-0.919), CDS share 0.977-0.982 (0.979-0.981), codon count excess CV^2 0.14-0.20
+(0.014-0.026; realistic 0.32, real p10 0.80), modal length 28 (29), 3% 21 nt reads (0).
+
+Codon table check: a per-codon dwell table learned from the ultraperiodic track correlates with the shipped human
+table (`load_seq_bias(type = "codon")`, median of R1-R10) at log-r 0.79 (P site) and 0.69 (A site); the ten
+reference libraries agree pairwise at a median log-r of 0.25. Below the ~0.8 bar, so clean keeps human_v2 and the
+track is used for geometry only. Former clean: `simulation_preset("clean", clean_model = "legacy")` (identical object,
+`codon_bias_preset("clean_legacy")`). The validation table below was measured with the former clean.
 
 ## Frame spread between studies (opt-in, 2026-12-03)
 

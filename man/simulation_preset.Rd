@@ -7,7 +7,8 @@
 simulation_preset(
   name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
   noisy_geometry = c("bank", "legacy_SRR12651187"),
-  frame_spread = FALSE
+  frame_spread = FALSE,
+  clean_model = c("ultraperiodic", "legacy")
 )
 }
 \arguments{
@@ -26,6 +27,12 @@ its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).}
 (ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
 gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
 vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.}
+
+\item{clean_model}{the "clean" preset (ignored by the others): "ultraperiodic" (default since 2026-12-03; read
+geometry of the human ultraperiodic track, \code{ultraperiodic_rfp_geometry()}, with a frame-keeping narrow RNase
+kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength; weak 3'UTR layer, plateau_prob
+half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
+\code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
