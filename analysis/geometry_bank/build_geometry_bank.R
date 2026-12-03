@@ -1,6 +1,9 @@
 # Build inst/extdata/rfp_geometry_bank_human.rds: per-library read geometry (CDS read-length shares, A-site
 # offsets and frame leakage) of a few hundred public human Ribo-seq libraries, from the stored collection frame table
-# (no reads are re-read). Run from the package root: Rscript analysis/geometry_bank/build_geometry_bank.R
+# (no reads are re-read). Run from the package root: Rscript analysis/geometry_bank/build_geometry_bank.R [min_frame0]
+#   min_frame0 0.6 (default) -> inst/extdata/rfp_geometry_bank_human.rds (the original bank, unchanged);
+#   min_frame0 0.4 -> inst/extdata/rfp_geometry_bank_human_wide.rds (rfp_geometry_bank(wide = TRUE): covers the real
+#   frame-0 range p10-p90 0.43-0.75 of the source libraries, used by the frame_spread option).
 #
 # Source: ~/livemount/Bio_data/processed_data/all_samples-Homo_sapiens/QC_STATS/frames_per_library_length.fst
 #   (one row per library x mapper x accepted read length: CDS P-site counts per frame after the library's own
@@ -11,8 +14,11 @@
 #   A-site offset a = -o + 3; frame-1 reads come from site offset a - 1, frame-2 reads from a + 1, so
 #   P(l, a) = P(l) f0, P(l, a - 1) = P(l) f1, P(l, a + 1) = P(l) f2 (same convention as learn_fragment_geometry()).
 # Selection: lengths 25-36 with a P-site shift of 8-16 nt; libraries with >= 1e6 CDS reads in those lengths,
-#   >= 6 such lengths and pooled frame 0 >= 0.6 (good periodicity); at most 2 libraries per study (seed 1).
+#   >= 6 such lengths and pooled frame 0 >= min_frame0; at most 2 libraries per study (seed 1).
 suppressPackageStartupMessages(library(data.table))
+args <- commandArgs(TRUE)
+min_frame0 <- if (length(args)) as.numeric(args[1]) else 0.6
+out_file <- if (min_frame0 == 0.6) "inst/extdata/rfp_geometry_bank_human.rds" else "inst/extdata/rfp_geometry_bank_human_wide.rds"
 src <- "~/livemount/Bio_data/processed_data/all_samples-Homo_sapiens/QC_STATS/frames_per_library_length.fst"
 x <- fst::read_fst(path.expand(src), as.data.table = TRUE)[mapper == "unique" & read_length %in% 25:36 &
                                                              offset <= -8 & offset >= -16]
@@ -21,7 +27,7 @@ x[, n := frame0 + frame1 + frame2]
 x <- x[n > 0]
 lib <- x[, .(cds_reads = sum(n), frame0 = sum(frame0) / sum(n), n_lengths = .N,
              mode_length = read_length[which.max(n)]), by = .(study = experiment, run = Run)]
-ok <- lib[cds_reads >= 1e6 & n_lengths >= 6 & frame0 >= 0.6]
+ok <- lib[cds_reads >= 1e6 & n_lengths >= 6 & frame0 >= min_frame0]
 set.seed(1)
 ok <- ok[, .SD[sample(.N, min(.N, 2L))], by = study]
 setorder(ok, study, run)
@@ -58,13 +64,13 @@ out <- list(
   source = paste0("coverageSim analysis/geometry_bank/build_geometry_bank.R (", Sys.Date(), "): ",
                   nrow(ok), " public human Ribo-seq libraries from ", uniqueN(ok$study),
                   " studies (unique mappers, CDS reads per length after each library's own P-site shift, ",
-                  "lengths 25-36, >= 1e6 CDS reads, >= 6 lengths, frame 0 >= 0.6, <= 2 libraries per study); ",
+                  "lengths 25-36, >= 1e6 CDS reads, >= 6 lengths, frame 0 >= ", min_frame0, ", <= 2 libraries per study); ",
                   "A-site convention, frame-1/2 reads as offsets -1/+1"),
   site_reference = "a_site",
   bank = as.data.frame(bank),
   libraries = as.data.frame(ok),
   median = as.data.frame(median_dist))
-saveRDS(out, "inst/extdata/rfp_geometry_bank_human.rds", compress = "xz")
+saveRDS(out, out_file, compress = "xz")
 cat(out$source, "\n")
 print(med[, .(fragment_length, p = round(p, 3), a, f0 = round(f0 / s, 2))])
 print(summary(ok))
