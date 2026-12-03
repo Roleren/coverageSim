@@ -8,7 +8,19 @@ normalize_technical_artifacts <- function(technical_artifacts) {
     spike_library_fraction = 0.25,
     spike_multiplicity = c(1000, 100000),
     spike_lengths = c(20L, 25L, 32L),
-    spike_seed = 1L
+    spike_seed = 1L,
+    # Contaminant / paralog sources (virtual: no sequence is added to the genome). Reads of a source map to
+    # several target genes at once and make spikes there; see draw_contaminant_sites().
+    contaminant_sources = 0L,
+    paralog_sources = 0L,
+    contaminant_fraction = 0.03,
+    contaminant_hot_sites = 3L,
+    contaminant_targets = c(2L, 6L),
+    paralog_targets = 2L,
+    contaminant_lengths = 26:32,
+    contaminant_source_length = 2000L,
+    contaminant_decay = 0.5,
+    contaminant_seed = 2L
   )
   if (is.null(technical_artifacts)) return(defaults)
   if (!is.list(technical_artifacts)) stop("technical_artifacts must be a list")
@@ -32,7 +44,120 @@ normalize_technical_artifacts <- function(technical_artifacts) {
     }
     result[[name]] <- as.integer(value)
   }
+  result <- validate_contaminant_settings(result)
   validate_spike_settings(result)
+}
+
+validate_contaminant_settings <- function(result) {
+  whole <- function(x, min) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= min && x == as.integer(x)
+  for (name in c("contaminant_sources", "paralog_sources"))
+    if (!whole(result[[name]], 0)) stop(name, " must be one non-negative integer")
+  for (name in c("contaminant_hot_sites", "paralog_targets", "contaminant_source_length"))
+    if (!whole(result[[name]], 1)) stop(name, " must be one positive integer")
+  f <- result$contaminant_fraction
+  if (!is.numeric(f) || length(f) != 1L || !is.finite(f) || f < 0 || f > 1)
+    stop("contaminant_fraction must be one number from zero to one")
+  t <- result$contaminant_targets
+  if (!is.numeric(t) || length(t) != 2L || any(!is.finite(t)) || t[1] < 2 || t[2] < t[1])
+    stop("contaminant_targets must be c(min, max) with 2 <= min <= max")
+  if (result$paralog_targets < 2) stop("paralog_targets must be at least 2")
+  l <- result$contaminant_lengths
+  if (!is.numeric(l) || !length(l) || any(!is.finite(l)) || any(l < 1)) stop("contaminant_lengths must be positive integers")
+  d <- result$contaminant_decay
+  if (!is.numeric(d) || length(d) != 1L || !is.finite(d) || d <= 0 || d > 1)
+    stop("contaminant_decay must be one number in (0, 1]")
+  if (!is.numeric(result$contaminant_seed) || length(result$contaminant_seed) != 1L) stop("contaminant_seed must be one number")
+  result$contaminant_targets <- as.integer(t)
+  result$contaminant_lengths <- as.integer(l)
+  result
+}
+
+has_contaminants <- function(settings) {
+  (settings$contaminant_sources + settings$paralog_sources) > 0L && settings$contaminant_fraction > 0
+}
+
+# Contaminant (rRNA-like) and paralog sources. Every source has `contaminant_hot_sites` hot positions (a read
+# sequence at one source position); each hot site maps to several target transcripts at one position each, so
+# its reads are multimappers that pile up as a spike at every target. Source weights fall geometrically
+# (`contaminant_decay`), hot sites inside a source are weighted the same way. The genome is not extended: the
+# read sequence is the one of the first target. Own seed, shared by all libraries; random state restored.
+draw_contaminant_sites <- function(models, settings) {
+  if (!has_contaminants(settings) || !length(models)) return(NULL)
+  with_seed(settings$contaminant_seed, {
+    ids <- names(models)
+    tx_len <- vapply(models, function(m) m$length, numeric(1))
+    n_src <- settings$contaminant_sources + settings$paralog_sources
+    src_type <- c(rep("rRNA", settings$contaminant_sources), rep("paralog", settings$paralog_sources))
+    src_name <- c(if (settings$contaminant_sources) paste0("rRNA", seq_len(settings$contaminant_sources)),
+                  if (settings$paralog_sources) paste0("paralog", seq_len(settings$paralog_sources)))
+    src_w <- settings$contaminant_decay^(seq_len(n_src) - 1L)
+    hot_w <- settings$contaminant_decay^(seq_len(settings$contaminant_hot_sites) - 1L)
+    rows <- list()
+    for (k in seq_len(n_src)) for (h in seq_len(settings$contaminant_hot_sites)) {
+      len <- resample_values(settings$contaminant_lengths, 1L)
+      ok <- ids[tx_len >= len]
+      n_t <- if (src_type[k] == "rRNA") {
+        resample_values(seq.int(settings$contaminant_targets[1], settings$contaminant_targets[2]), 1L)
+      } else settings$paralog_targets
+      n_t <- min(n_t, length(ok))
+      if (n_t < 2L) next
+      tx <- ok[sample.int(length(ok), n_t)]
+      pos <- vapply(tx, function(x) sample.int(tx_len[[x]] - len + 1L, 1L), integer(1))
+      rows[[length(rows) + 1L]] <- data.table::data.table(
+        source_seq = src_name[k], type = src_type[k], hot_site = h,
+        source_pos = sample.int(settings$contaminant_source_length - len + 1L, 1L),
+        fragment_length = len, target_gene = tx, target_pos = unname(pos),
+        target_index = seq_len(n_t), n_targets = n_t,
+        sequence = substr(models[[tx[1]]]$sequence, pos[1], pos[1] + len - 1L),
+        weight = src_w[k] * hot_w[h])
+    }
+    out <- data.table::rbindlist(rows)
+    if (nrow(out)) out[, site_id := sprintf("%s_h%d", source_seq, hot_site)]
+    out
+  })
+}
+
+# Contaminant molecules of one library: `contaminant_fraction` of the biological molecule count, spread over the
+# hot sites by weight. Each molecule is one primary record at its first target and (n_targets - 1) secondary
+# records at the others, all with NH = n_targets. Returns the records and the truth table.
+contaminant_records <- function(sites, original_count, settings, models) {
+  if (is.null(sites) || !nrow(sites)) return(NULL)
+  hot <- unique(sites[, .(site_id, weight)])
+  total <- stats::rbinom(1L, original_count, settings$contaminant_fraction)
+  n_mol <- if (total > 0L) as.integer(stats::rmultinom(1L, total, hot$weight)) else integer(nrow(hot))
+  hot[, n_reads := n_mol]
+  sites <- merge(sites, hot[, .(site_id, n_reads)], by = "site_id", sort = FALSE)
+  sites <- sites[n_reads > 0L]
+  if (!nrow(sites)) return(NULL)
+  idx <- match(sites$target_gene, names(models))
+  aln <- fragment_alignments(models[unique(idx)], match(idx, unique(idx)),
+                             sites$target_pos, sites$fragment_length)
+  sites[, `:=`(
+    seqnames = vapply(models[idx], function(m) as.character(GenomicRanges::seqnames(m$exons)[1]), character(1)),
+    start = aln$pos, cigar = aln$cigar,
+    strand = unname(vapply(models[idx], function(m) m$strand, character(1))))]
+  rec <- sites[rep.int(seq_len(.N), n_reads)]
+  rec[, molecule := seq_len(.N), by = .(site_id, target_index)]
+  rec[, `:=`(
+    qname = sprintf("contam_%s_%d", site_id, molecule),
+    reference_sequence = as_reference_orientation(sequence, strand),
+    flag = bitwOr(ifelse(strand == "+", 0L, 16L), ifelse(target_index > 1L, 256L, 0L)),
+    mapq = 30L, nh = n_targets, score = 1L, is_duplicate = FALSE,
+    is_secondary = target_index > 1L, is_spike = FALSE, is_contaminant = TRUE,
+    source_molecule = NA_integer_, transcript_id = target_gene, fragment_id = site_id)]
+  truth <- sites[, .(source_seq, source_pos, target_gene, target_pos, n_reads, type,
+                     hot_site, fragment_length)]
+  list(records = rec, truth = truth)
+}
+
+write_multimap_truth <- function(truth, file_base, ground_truth) {
+  if (identical(ground_truth, FALSE) || is.null(ground_truth) || is.null(truth)) return(NULL)
+  path <- if (identical(ground_truth, TRUE)) paste0(file_base, "_multimap_truth.tsv") else {
+    dir.create(ground_truth, recursive = TRUE, showWarnings = FALSE)
+    file.path(ground_truth, paste0(basename(file_base), "_multimap_truth.tsv"))
+  }
+  data.table::fwrite(truth, path, sep = "\t")
+  path
 }
 
 # Oligo spikes (carina-claude, E17-S11): one read sequence at one position,
@@ -71,7 +196,8 @@ validate_spike_settings <- function(result) {
 has_active_technical_artifacts <- function(technical_artifacts) {
   technical_artifacts$duplication_rate > 0 ||
     technical_artifacts$multimapping_rate > 0 ||
-    isTRUE(technical_artifacts$spike_sites > 0L)
+    isTRUE(technical_artifacts$spike_sites > 0L) ||
+    has_contaminants(technical_artifacts)
 }
 
 # Draw the spike sites of one simulation, shared by all its libraries: which
@@ -186,7 +312,8 @@ as_reference_orientation <- function(sequence, strand) {
 }
 
 simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
-                                         spikes = NULL, models = NULL) {
+                                         spikes = NULL, models = NULL,
+                                         contaminants = NULL) {
   settings <- normalize_technical_artifacts(technical_artifacts)
   # Secondary alignments borrow another molecule's cigar and rebuild SEQ from `sequence` (the footprint), which
   # does not hold the added 5' base; not supported together yet.
@@ -259,10 +386,14 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
     }))
   }
   spiked <- spike_records(spikes, models)
+  contam <- if (has_contaminants(settings)) contaminant_records(contaminants, original_count, settings, models)
   records <- data.table::rbindlist(
-    list(primary, duplicates, secondary, spiked), use.names = TRUE, fill = TRUE
+    list(primary, duplicates, secondary, spiked, contam$records), use.names = TRUE, fill = TRUE
   )
   records[is.na(is_spike), is_spike := FALSE]
+  if (!"is_contaminant" %in% names(records)) records[, is_contaminant := FALSE]
+  records[is.na(is_contaminant), is_contaminant := FALSE]
+  attr(records, "multimap_truth") <- contam$truth
   attr(records, "diagnostics") <- c(
     biological_molecules = original_count,
     pcr_duplicate_records = nrow(duplicates),
@@ -270,6 +401,7 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
     multimapping_molecules = length(selected_multi),
     secondary_alignment_records = nrow(secondary),
     spike_records = if (is.null(spiked)) 0L else nrow(spiked),
+    contaminant_records = if (is.null(contam)) 0L else nrow(contam$records),
     output_records = nrow(records)
   )
   records
@@ -340,7 +472,7 @@ write_artifact_ground_truth <- function(records, file_base, ground_truth) {
   columns <- c(
     "qname", "source_molecule", "fragment_id", "seqnames", "start",
     "strand", "cigar", "fragment_length", "flag", "nh",
-    "is_duplicate", "is_secondary", "is_spike"
+    "is_duplicate", "is_secondary", "is_spike", "is_contaminant"
   )
   data.table::fwrite(records[, ..columns], path, sep = "\t")
   path

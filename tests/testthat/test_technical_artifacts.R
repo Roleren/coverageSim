@@ -222,3 +222,85 @@ test_that("spike records are identical reads at one position, flagged in the tru
                             param = Rsamtools::ScanBamParam(what = "qname"))[[1]]
   expect_length(raw$qname, 1270L)
 })
+
+# Contaminant / paralog sources: multimapping spikes with a truth table
+contam_records <- function(seed = 5, settings = list()) {
+  fixture <- end_selection_fixture()
+  fixture$signal[, score := c(500L, 500L)]
+  fragments <- make_simulated_rpf_fragments(fixture$signal, fixture$models, 8L,
+                                            list(source = "user", site_offset = 2L))
+  ta <- utils::modifyList(list(contaminant_sources = 2L, paralog_sources = 1L,
+                               contaminant_fraction = 0.2, contaminant_hot_sites = 2L,
+                               contaminant_targets = c(2L, 2L), contaminant_seed = seed), settings)
+  models <- spike_fixture_models()
+  sites <- draw_contaminant_sites(models, normalize_technical_artifacts(ta))
+  set.seed(seed)
+  list(records = simulate_alignment_artifacts(fragments, ta, models = models, contaminants = sites),
+       sites = sites)
+}
+
+test_that("contaminant settings are off by default, validated and seeded", {
+  d <- normalize_technical_artifacts(NULL)
+  expect_equal(d$contaminant_sources, 0L)
+  expect_false(has_active_technical_artifacts(d))
+  expect_true(has_active_technical_artifacts(normalize_technical_artifacts(list(contaminant_sources = 1L))))
+  expect_error(normalize_technical_artifacts(list(contaminant_sources = -1)), "contaminant_sources")
+  expect_error(normalize_technical_artifacts(list(contaminant_targets = c(1, 3))), "contaminant_targets")
+  expect_error(normalize_technical_artifacts(list(contaminant_fraction = 2)), "contaminant_fraction")
+  expect_identical(contam_records(5)$sites, contam_records(5)$sites)
+  expect_false(identical(contam_records(5)$sites$target_gene, contam_records(6)$sites$target_gene) &&
+                 identical(contam_records(5)$sites$target_pos, contam_records(6)$sites$target_pos))
+})
+
+test_that("the truth table accounts for every contaminant read", {
+  res <- contam_records()
+  rec <- res$records
+  truth <- attr(rec, "multimap_truth")
+  contam <- rec[is_contaminant == TRUE]
+  expect_gt(nrow(contam), 0L)
+  expect_equal(sum(truth$n_reads), nrow(contam))
+  expect_equal(nrow(contam), attr(rec, "diagnostics")[["contaminant_records"]])
+  # per target: records at that gene and position equal the truth count
+  per <- contam[, .N, by = .(target_gene = transcript_id, fragment_id)]
+  expect_equal(sum(per$N), sum(truth$n_reads))
+  # every molecule has NH records and one primary
+  mol <- contam[, .(n = .N, nh = nh[1], primaries = sum(!is_secondary)), by = qname]
+  expect_true(all(mol$n == mol$nh))
+  expect_true(all(mol$primaries == 1L))
+  expect_setequal(unique(truth$type), c("rRNA", "paralog"))
+  expect_true(all(c("source_seq", "source_pos", "target_gene", "target_pos", "n_reads", "type") %in% names(truth)))
+  # every target of a truth row exists as records
+  expect_true(all(truth$target_gene %in% contam$transcript_id))
+  # the file is written
+  f <- write_multimap_truth(truth, file.path(tempdir(), "lib1"), TRUE)
+  expect_equal(nrow(data.table::fread(f)), nrow(truth))
+})
+
+test_that("contaminants off leaves records unchanged", {
+  res <- contam_records(settings = list(contaminant_sources = 0L, paralog_sources = 0L))
+  expect_false(any(res$records$is_contaminant))
+  expect_null(attr(res$records, "multimap_truth"))
+})
+
+test_that("uorf_count_probs draws per-gene counts, capped by max_uorfs, and is reproducible", {
+  built <- function(...) {
+    d <- withr::local_tempdir(.local_envir = parent.frame())
+    set.seed(11)
+    suppressWarnings(suppressMessages(simGenome(n = 60, out_dir = d, length_model = "human", debug_on = FALSE, ...)))
+    data.table::fread(list.files(d, "build_log.tsv", full.names = TRUE)[1])$built_uorfs
+  }
+  b1 <- built(max_uorfs = 2, uorf_count_probs = c(0.5, 0.3, 0.2))
+  expect_lte(max(b1), 2L)
+  expect_gt(sum(b1 == 0L), 5L)     # a real share of genes has none
+  expect_gt(sum(b1 >= 1L), 5L)
+  expect_equal(built(max_uorfs = 2, uorf_count_probs = c(0.5, 0.3, 0.2)), b1)
+  expect_error(check_uorf_count_probs(c(-1, 2)), "uorf_count_probs")
+  expect_lte(max(built(max_uorfs = 1, uorf_count_probs = c(0.2, 0.2, 0.6))), 1L)
+  expect_true(all(built(max_uorfs = 1) == 1L))   # unchanged default: every gene gets max_uorfs
+})
+
+test_that("human_uorf_count_probs is a probability vector", {
+  p <- human_uorf_count_probs()
+  expect_equal(sum(p), 1)
+  expect_gt(p[1], 0.5)
+})

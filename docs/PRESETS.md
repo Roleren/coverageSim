@@ -9,7 +9,7 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 
 | Layer | clean (easier than real) | realistic (calibrated human) | noisy (harder than real) |
 | --- | --- | --- | --- |
-| Genome | human lengths, <= 1 uORF | human lengths, <= 1 uORF | human lengths, <= 3 uORFs |
+| Genome | human lengths, uORF count per gene drawn from the human distribution, cap 1 | human lengths, uORF count per gene from the human distribution (0.59 none), cap 5 | human lengths, flatter count distribution (human^0.7), cap 5 |
 | Gene dispersion `dispMeanRel` | 1/x + 0.001 | 4/x + 0.01 | 8/x + 0.4 |
 | RFP regions leader / CDS / trailer / uORF | 0.006 / 0.98 / 0.006 / 0.008 | 0.025 / 0.938 / 0.017 / 0.02 (B1) | 0.09 / 0.75 / 0.13 / 0.03 |
 | Region DMN concentration | 50 | 1 | 0.5 |
@@ -18,7 +18,7 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
 | RNase kernel (RFP) | 0.05, 0, 0, **10**, 0, 0, 0.05 (frame-keeping) | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
 | Fragment geometry | human ultraperiodic track (`ultraperiodic_rfp_geometry()`: 155 libraries / 31 studies, frame 0 0.91, 28-29 nt 96%, 21 nt 3%), no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
-| Technical artefacts | none (ofst output) | 15% multimapped molecules (1 secondary) | 35% multimapped (2 secondaries), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
+| Technical artefacts (BAM output) | 5% multimapped molecules, 2% PCR duplicates | 12% multimapped (1 secondary) + 3% contaminant molecules (2 rRNA + 1 paralog source), 10% PCR duplicates | 35% multimapped (2 secondaries) + 6% contaminant molecules (3 rRNA + 2 paralog sources), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
 
 ## Clean preset since 2026-12-03
 
@@ -140,3 +140,27 @@ a yeast codon dwell table (the codon dwell atlas has species fits in `codon_dwel
 geometry (`learn_fragment_geometry()` on one yeast library, e.g. the ultraperiodic set, modal length 28) and a
 multimapper rate (median 0.49 of mRNA reads here, much higher than human because of duplicated ribosomal-protein genes).
 The real yeast distribution is measured with the same code (figure), so a yeast preset can be validated the same way.
+
+## Artefacts and uORF counts since 2026-12-03 (Håkon approved 20:10 UTC)
+
+**uORF counts per gene.** `simGenome(uorf_count_probs = )` draws each gene's uORF count from a distribution and caps
+it with `max_uorfs` (without it, `max_uorfs` was in practice the exact count per gene, because human leaders nearly
+always have room). `human_uorf_count_probs()`: share of 6000 random Ensembl 108 transcripts with a 5'UTR and CDS that
+have 0, 1, 2, 3, 4, 5+ uATG-uORFs (ATG in the leader with an in-frame stop before CDS position 300; overlapping uORFs
+count): 0.591, 0.190, 0.082, 0.047, 0.025, 0.065 (mean 1.17). These are annotated uATG-uORFs, not translated ones.
+clean: cap 1; realistic: cap 5; noisy: human^0.7 (flatter), cap 5.
+
+**PCR duplicates.** `duplication_rate` clean 0.02, realistic 0.10, noisy 0.20. NOT measured: stored products
+cannot give a UMI-collapsed vs raw rate (the pipeline trims UMIs and collapses afterwards, raw reads are deleted for
+online studies, and fastp's duplication rate in the stored reports is 0.85 for libraries with and without detected
+UMIs, i.e. it counts identical footprints, not PCR copies). Provisional, to be replaced by a rate learned from
+libraries with raw UMI reads.
+
+**Multimapping.** Flat share of molecules also placed at another alignment (`multimapping_rate`: clean 0.05,
+realistic 0.12, noisy 0.35) plus contaminant / paralog sources (`contaminant_sources`, `paralog_sources`,
+`contaminant_fraction`; see `simNGScoverage(technical_artifacts=)`): virtual sources whose reads map to 2-6 target genes
+at fixed positions and make spikes there; `_multimap_truth.tsv` per library lists source_seq, source_pos,
+target_gene, target_pos, n_reads, type, and its n_reads sum equals the contaminant records. The share, number of
+targets, hot sites and decay are parameters with provisional defaults (total multimapped molecules realistic 15%,
+as before), not yet fitted to per-gene contaminant spike data. Explicit `technical_artifacts` fields passed to
+`run_simulation_preset()` override the preset field by field.

@@ -170,7 +170,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
       options = list(coverageSim.codon_bias = codon_bias_preset("clean"),
                      coverageSim.utr3 = utils::modifyList(utr3_preset("human"),
                                                           list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
-      genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
+      genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
       regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008), region_dmn_concentration = 50),
       coverage = list(dmn_alpha_scale = 30,
@@ -178,21 +178,21 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       # the track's measured frame leakage (as frame_spread does for realistic)
                       rnase_bias = list(RFP = c(0.05, 0, 0, 10, 0, 0, 0.05), RNA = 1, CAGE = 1, PAS = 1),
                       fragment_geometry = with_geometry(geo, ultraperiodic_rfp_geometry()$distribution),
-                      technical_artifacts = NULL)) else list(
+                      technical_artifacts = list(multimapping_rate = 0.05, secondary_alignments = 1L, duplication_rate = 0.02, duplicate_copies = 1L))) else list(
       description = paste("Easier than real data (legacy clean, before 2026-12-03): one P-site offset per read length (bank",
                           "median lengths) and a narrow RNase kernel (frame 0 ~0.9 like the ultraperiodic human libraries),",
                           "mild codon dwell without pauses or residual field, low gene dispersion, 98% CDS reads, no spikes,",
                           "no multimapping."),
       options = list(coverageSim.codon_bias = codon_bias_preset("clean_legacy"),
                      coverageSim.utr3 = list()),
-      genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
+      genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
       regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008), region_dmn_concentration = 50),
       coverage = list(dmn_alpha_scale = 30,
                       # RNase kernel with little smear (default c(0.5, 2, 1, 10, 2, 1, 0.5) puts 41% off the site)
                       rnase_bias = list(RFP = c(0.05, 0.4, 0.05, 10, 0.4, 0.05, 0.05), RNA = 1, CAGE = 1, PAS = 1),
                       fragment_geometry = with_geometry(geo, single_offset_geometry(geo$distribution)),
-                      technical_artifacts = NULL)),
+                      technical_artifacts = list(multimapping_rate = 0.05, secondary_alignments = 1L, duplication_rate = 0.02, duplicate_copies = 1L))),
     realistic = list(
       description = paste("Calibrated human setting: codon_bias_preset('human_v2'), realistic_rfp_settings()",
                           if (isTRUE(frame_spread)) {
@@ -204,10 +204,13 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           },
                           "utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads."),
       options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
-      genome = list(length_model = "human", max_uorfs = 1, on_infeasible = "warning"),
+      genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
       regions = list(region_proportion = b1, region_dmn_concentration = 1),
-      coverage = c(real, list(technical_artifacts = list(multimapping_rate = 0.15, secondary_alignments = 1L)))),
+      coverage = c(real, list(technical_artifacts = list(multimapping_rate = 0.12, secondary_alignments = 1L,
+                                                                duplication_rate = 0.10, duplicate_copies = 1L,
+                                                                contaminant_sources = 2L, paralog_sources = 1L,
+                                                                contaminant_fraction = 0.03)))),
     noisy = list(
       description = paste(if (noisy_geometry == "bank") {
                             paste("Harder than real data: read geometry of one real library per simulated study (geometry",
@@ -223,7 +226,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "up to 3 uORFs per leader."),
       options = list(coverageSim.codon_bias = codon_bias_preset("noisy"),
                      coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
-      genome = list(length_model = "human", max_uorfs = 3, on_infeasible = "warning"),
+      genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs()^0.7, on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 8 / x + 0.4),
       regions = list(region_proportion = regions_with(0.09, 0.75, 0.13, 0.03), region_dmn_concentration = 0.5),
       coverage = list(dmn_alpha_scale = 1.5,
@@ -232,6 +235,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       fragment_geometry = noisy_fragment_geometry(geo, noisy_geometry),
                       technical_artifacts = list(multimapping_rate = 0.35, secondary_alignments = 2L,
                                                  duplication_rate = 0.2, duplicate_copies = 1L,
+                                                 contaminant_sources = 3L, paralog_sources = 2L,
+                                                 contaminant_fraction = 0.06,
                                                  spike_sites = 4L, spike_library_fraction = 0.34,
                                                  spike_multiplicity = c(300, 3000)))))
   structure(c(list(name = name), p), class = "simulation_preset")
@@ -274,10 +279,13 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
                                   preset$count_tables))
   rc <- do.call(simCountTablesRegions, c(list(count_table = ct), preset$regions))
   args <- preset$coverage
+  dots <- list(...)
+  # explicit technical_artifacts fields override the preset's field by field (a NULL turns all artefacts off)
+  if ("technical_artifacts" %in% names(dots) && is.list(dots$technical_artifacts) && is.list(args$technical_artifacts))
+    dots$technical_artifacts <- utils::modifyList(args$technical_artifacts, dots$technical_artifacts)
+  args[names(dots)] <- dots
   if (has_active_technical_artifacts(normalize_technical_artifacts(args$technical_artifacts)))
     args$libFormats <- list(RFP = "bam")
-  dots <- list(...)
-  args[names(dots)] <- dots
   reads <- file.path(out_dir, "reads"); exps <- file.path(out_dir, "experiment")
   dir.create(reads, showWarnings = FALSE); dir.create(exps, showWarnings = FALSE)
   e <- do.call(simNGScoverage, c(list(simGenome = g, count_table = rc, out_dir = reads,

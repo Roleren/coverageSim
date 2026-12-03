@@ -26,6 +26,7 @@ simGenome(
   stop_codons = c("TAG", "TGA", "TAA"),
   max_uorfs = 1,
   n_uorfs = NULL,
+  uorf_count_probs = NULL,
   on_infeasible = c("error", "warning"),
   architecture = NULL,
   uorfs_can_overlap = TRUE,
@@ -118,9 +119,11 @@ default (standard) genetic code to recognize stops, so simulating an
 organism/organelle with a different genetic code (e.g. mitochondrial,
 where TGA is not a stop) is out of scope here.}
 
-\item{max_uorfs}{= 1. Upper limit on how many upstream ORFs a gene may get,
-one whole number of at least 0 (0 = no uORFs). A gene can get fewer when
-its leader has no room left; a leader shorter than 4 nt gets none. If no
+\item{max_uorfs}{= 1. Cap on how many upstream ORFs a gene may get,
+one whole number of at least 0 (0 = no uORFs). Without \code{uorf_count_probs} every gene is
+asked for exactly this many, so in practice it is the number per gene (a gene gets fewer only when
+its leader has no room left); with \code{uorf_count_probs} it only caps the drawn counts.
+A leader shorter than 4 nt gets none. If no
 gene has room for a uORF, simGenome() stops with an error.
 These are short reading frames in the leader that ribosomes can translate
 before reaching the main coding sequence, so they carry real signal and are
@@ -133,6 +136,11 @@ exactly this many: genes that cannot (leader too short for the request under the
 overlap settings) stop the run before any sequence is made, and genes that end up
 with fewer after the random placement are reported (see \code{on_infeasible}).
 Overrides \code{max_uorfs}.}
+
+\item{uorf_count_probs}{NULL (default) or probabilities of 0, 1, 2, ... uORFs per gene (a numeric vector,
+first element = 0 uORFs; normalised to sum 1). The count of every gene is drawn from it (in the run's random
+stream) and then capped by \code{max_uorfs}, so a share of genes has no uORF as in real leaders.
+Ignored with \code{n_uorfs} or \code{architecture}. Presets use \code{\link{human_uorf_count_probs}()}.}
 
 \item{on_infeasible}{"error" (default) or "warning": what to do when the
 \code{n_uorfs} request cannot be met, before building (impossible) or after it

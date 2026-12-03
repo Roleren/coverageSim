@@ -71,9 +71,11 @@
 #'   default (standard) genetic code to recognize stops, so simulating an
 #'   organism/organelle with a different genetic code (e.g. mitochondrial,
 #'   where TGA is not a stop) is out of scope here.
-#' @param max_uorfs = 1. Upper limit on how many upstream ORFs a gene may get,
-#'   one whole number of at least 0 (0 = no uORFs). A gene can get fewer when
-#'   its leader has no room left; a leader shorter than 4 nt gets none. If no
+#' @param max_uorfs = 1. Cap on how many upstream ORFs a gene may get,
+#'   one whole number of at least 0 (0 = no uORFs). Without \code{uorf_count_probs} every gene is
+#'   asked for exactly this many, so in practice it is the number per gene (a gene gets fewer only when
+#'   its leader has no room left); with \code{uorf_count_probs} it only caps the drawn counts.
+#'   A leader shorter than 4 nt gets none. If no
 #'   gene has room for a uORF, simGenome() stops with an error.
 #'   These are short reading frames in the leader that ribosomes can translate
 #'   before reaching the main coding sequence, so they carry real signal and are
@@ -85,6 +87,10 @@
 #'   overlap settings) stop the run before any sequence is made, and genes that end up
 #'   with fewer after the random placement are reported (see \code{on_infeasible}).
 #'   Overrides \code{max_uorfs}.
+#' @param uorf_count_probs NULL (default) or probabilities of 0, 1, 2, ... uORFs per gene (a numeric vector,
+#'   first element = 0 uORFs; normalised to sum 1). The count of every gene is drawn from it (in the run's random
+#'   stream) and then capped by \code{max_uorfs}, so a share of genes has no uORF as in real leaders.
+#'   Ignored with \code{n_uorfs} or \code{architecture}. Presets use \code{\link{human_uorf_count_probs}()}.
 #' @param on_infeasible "error" (default) or "warning": what to do when the
 #'   \code{n_uorfs} request cannot be met, before building (impossible) or after it
 #'   (placement left a gene short). Either way the details are in the build log.
@@ -156,6 +162,7 @@ simGenome <- function(n = 500,
                       stop_codons = c("TAG", "TGA", "TAA"),
                       max_uorfs = 1,
                       n_uorfs = NULL,
+                      uorf_count_probs = NULL,
                       on_infeasible = c("error", "warning"),
                       architecture = NULL,
                       uorfs_can_overlap = TRUE,
@@ -200,6 +207,11 @@ simGenome <- function(n = 500,
   if (exact_uorfs) {
     check_whole_numbers(n_uorfs, "n_uorfs", min = 0, per_gene = n, allow_single = TRUE)
     uorfs_per_gene <- rep_len(as.integer(n_uorfs), n)
+  } else if (!is.null(uorf_count_probs) && is.null(architecture)) {
+    probs <- check_uorf_count_probs(uorf_count_probs)
+    drawn <- sample.int(length(probs), n, replace = TRUE, prob = probs) - 1L
+    uorfs_per_gene <- pmin(drawn, as.integer(max_uorfs))
+    if (!any(uorfs_per_gene > 0L)) uorfs_per_gene[sample.int(n, 1L)] <- min(1L, as.integer(max_uorfs))
   } else uorfs_per_gene <- rep_len(as.integer(max_uorfs), n)
   feasibility <- uorf_feasibility(uorfs_per_gene, rep_len(leader_length, n),
                                   uorf_max_length, uorfs_can_overlap,
@@ -281,4 +293,25 @@ simGenome <- function(n = 500,
   step_record$settings$flank_length <- flank_length_given
   saveRDS(step_record, genome_record_path(simGenome["genome"]))
   return(simGenome)
+}
+
+check_uorf_count_probs <- function(p) {
+  if (!is.numeric(p) || !length(p) || anyNA(p) || any(p < 0) || sum(p) <= 0)
+    stop("uorf_count_probs must be non-negative numbers (probability of 0, 1, 2, ... uORFs) with a positive sum",
+         call. = FALSE)
+  p / sum(p)
+}
+
+#' Human uORF counts per gene
+#'
+#' Share of human transcripts with 0, 1, 2, 3, 4 and 5 or more uATG-uORFs in the leader, for
+#' \code{simGenome(uorf_count_probs = )}. A uATG-uORF is an ATG in the annotated 5' leader with an in-frame stop
+#' codon before the end of the first 300 nt of the CDS (so overlapping uORFs count). Measured on 6000 random
+#' Ensembl 108 (GRCh38) transcripts that have a 5'UTR and a CDS (2026-12-03; mean 1.17 per transcript):
+#' 0.591, 0.190, 0.082, 0.047, 0.025, 0.065. These are annotated uATG-uORFs, not translated uORFs.
+#' @return numeric vector of probabilities for 0, 1, ..., 5+ uORFs (sums to 1).
+#' @export
+human_uorf_count_probs <- function() {
+  p <- c(`0` = 0.591, `1` = 0.190, `2` = 0.082, `3` = 0.047, `4` = 0.025, `5+` = 0.065)
+  p / sum(p)
 }
