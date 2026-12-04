@@ -25,7 +25,9 @@ codon_bias_options(
   contrast_sd = 0.15,
   smooth = TRUE,
   field = list(),
-  seed = 1L
+  seed = 1L,
+  start_ratio = NULL,
+  stop_ratio = NULL
 )
 }
 \arguments{
@@ -100,6 +102,13 @@ the autocorrelation to the residual field and the smear kernel of \code{field}.}
 P-site smear kernel applied after the pauses, footprint-GC bias. Default \code{list()} = all off.}
 
 \item{seed}{integer seed for the per-genome draws.}
+
+\item{start_ratio, stop_ratio}{numeric > 0 or NULL (default NULL = the weight of the \code{seq_bias} table). Initiation and
+termination peaks: the site weight of the start codon / of the stop codon relative to the median ordinary codon,
+imposed on the final per-nucleotide weights (after smoothing, pauses and RNase smear, which would otherwise fill
+them in). The bundled table is the motif-wise median of ten libraries; the stop codon (\code{*}) comes out at 0.1 x
+an ordinary codon (stop-codon P-site dip), so without \code{stop_ratio} the simulated coverage has no termination
+peak. \code{codon_bias_preset("human_v2")} sets both. Needs a gene alpha matrix (codon-level bias).}
 }
 \value{
 a list of options

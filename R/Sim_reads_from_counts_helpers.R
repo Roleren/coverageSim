@@ -730,7 +730,11 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # Only the start codon is treated this way. The initiation peak and the codons
   # after it come out close to real data through the chain as it is.
   start_ratio <- NULL
-  if (!is.null(alpha_matrix) &&
+  cb_peaks <- codon_bias_options()
+  if (!is.null(alpha_matrix) && !is.null(cb_peaks$start_ratio)) {
+    # explicit initiation peak (codon_bias_options(start_ratio)): the same imposition, with the user's ratio
+    start_ratio <- rep(cb_peaks$start_ratio, length(alpha_matrix))
+  } else if (!is.null(alpha_matrix) &&
       isTRUE(attr(alpha_matrix, "start_codon_marked"))) {
     start_ratio <- vapply(alpha_matrix, function(a) {
       n <- length(a)
@@ -923,6 +927,15 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
       margin <- (length(codon_ac_rnase_alphas) - 3L * n_codons) %/% 2L
       ordinary <- margin + 1L + 3L * seq.int(2L, n_codons - 3L)
       codon_ac_rnase_alphas[margin + 1L] <- start_ratio[i] *
+        stats::median(codon_ac_rnase_alphas[ordinary])
+    }
+    if (!is.null(cb_peaks$stop_ratio) && !is.null(alpha_matrix) && length(alpha_matrix[[i]]) >= 5L) {
+      # termination peak (codon_bias_options(stop_ratio)): the stop codon's site weight (first nt of the last codon)
+      # relative to the median ordinary codon, as the start codon above
+      n_codons <- length(alpha_matrix[[i]])
+      margin <- (length(codon_ac_rnase_alphas) - 3L * n_codons) %/% 2L
+      ordinary <- margin + 1L + 3L * seq.int(2L, n_codons - 3L)
+      codon_ac_rnase_alphas[margin + 1L + 3L * (n_codons - 1L)] <- cb_peaks$stop_ratio *
         stats::median(codon_ac_rnase_alphas[ordinary])
     }
     if (!is.null(zero_mask)) {
@@ -1205,6 +1218,12 @@ fill_missing_seqlengths <- function(seqinfo, fasta_file) {
 #'  the autocorrelation to the residual field and the smear kernel of \code{field}.
 #' @param field list of \code{\link{residual_field_options}} arguments (S14): multi-scale study-shared log-field,
 #'  P-site smear kernel applied after the pauses, footprint-GC bias. Default \code{list()} = all off.
+#' @param start_ratio,stop_ratio numeric > 0 or NULL (default NULL = the weight of the \code{seq_bias} table). Initiation and
+#'  termination peaks: the site weight of the start codon / of the stop codon relative to the median ordinary codon,
+#'  imposed on the final per-nucleotide weights (after smoothing, pauses and RNase smear, which would otherwise fill
+#'  them in). The bundled table is the motif-wise median of ten libraries; the stop codon (\code{*}) comes out at 0.1 x
+#'  an ordinary codon (stop-codon P-site dip), so without \code{stop_ratio} the simulated coverage has no termination
+#'  peak. \code{codon_bias_preset("human_v2")} sets both. Needs a gene alpha matrix (codon-level bias).
 #' @param seed integer seed for the per-genome draws.
 #' @return a list of options
 #' @export
@@ -1213,16 +1232,21 @@ codon_bias_options <- function(sharpen = "per_gene", sharpen_power = 1.25, per_g
                                pause_sharp = FALSE, pause_flank_width = 1L, pause_flank_take = 0.5,
                                pp_stall = FALSE, pp_stall_take = c(0.20, 0.10), pp_stall_peak = 0.9,
                                pro_run = FALSE, pro_run_factor = c(`3` = 0.766, `4` = 0.45, `5` = 0.45),
-                               contrast_mean = 1.03, contrast_sd = 0.15, smooth = TRUE, field = list(), seed = 1L) {
+                               contrast_mean = 1.03, contrast_sd = 0.15, smooth = TRUE, field = list(), seed = 1L,
+                               start_ratio = NULL, stop_ratio = NULL) {
   def <- list(sharpen = sharpen, sharpen_power = sharpen_power, per_genome_draws = per_genome_draws,
               pause_sd = pause_sd, pause_prob = pause_prob, zero_prob = zero_prob, tau2 = tau2,
               tau2_window = tau2_window, pause_sharp = pause_sharp, pause_flank_width = pause_flank_width,
               pause_flank_take = pause_flank_take, pp_stall = pp_stall, pp_stall_take = pp_stall_take,
               pp_stall_peak = pp_stall_peak, pro_run = pro_run, pro_run_factor = pro_run_factor,
-              contrast_mean = contrast_mean, contrast_sd = contrast_sd, smooth = smooth, field = field, seed = seed)
+              contrast_mean = contrast_mean, contrast_sd = contrast_sd, smooth = smooth, field = field, seed = seed,
+              start_ratio = start_ratio, stop_ratio = stop_ratio)
   set <- getOption("coverageSim.codon_bias", list())
   bad <- setdiff(names(set), names(def)); if (length(bad)) stop("unknown coverageSim.codon_bias fields: ", toString(bad))
   def[names(set)] <- set
+  for (r in c("start_ratio", "stop_ratio"))
+    if (!is.null(def[[r]]) && !(length(def[[r]]) == 1L && is.finite(def[[r]]) && def[[r]] > 0))
+      stop(r, " must be NULL or one finite positive number")
   def$tau2 <- normalize_tau2(def$tau2)
   f <- def$field; f$active <- NULL
   def$field <- do.call(residual_field_options, as.list(f))
@@ -1270,6 +1294,7 @@ codon_bias_preset <- function(name = c("original", "t57", "realistic", "human", 
   if (name == "clean") {
     v2 <- codon_bias_preset("human_v2")
     return(utils::modifyList(v2, list(
+      start_ratio = 6, stop_ratio = 6,
       pause_sd = v2$pause_sd / 2, contrast_sd = v2$contrast_sd / 2,
       field = residual_field_options(field_var = c(0.04, 0.05, 0.155) / 2, field_scales = c(3, 12, 400),
                                      shared = 0.72, gene_sd = 0.62 / 2, smear = c(1, 0.06, 0.03, 0.02, 0.01),
@@ -1277,6 +1302,7 @@ codon_bias_preset <- function(name = c("original", "t57", "realistic", "human", 
   }
   if (name == "noisy")
     return(utils::modifyList(codon_bias_preset("human_v2"), list(
+      start_ratio = 3, stop_ratio = 3,
       pause_sd = 1.0, zero_prob = 0.3,
       field = residual_field_options(field_var = 2 * c(0.04, 0.05, 0.155), field_scales = c(3, 12, 400),
                                      shared = 0.5, gene_sd = 0.8, smear = c(1, 0.12, 0.06, 0.04, 0.02),
@@ -1287,7 +1313,7 @@ codon_bias_preset <- function(name = c("original", "t57", "realistic", "human", 
          realistic = list(sharpen = "fixed", sharpen_power = 1, per_genome_draws = TRUE, pause_sd = 1.0, pause_prob = 0.7),
          human = list(per_genome_draws = TRUE, pause_sd = 0.9, pause_prob = 0.8, tau2 = c(cds = 0.06),
                       pp_stall = TRUE, pro_run = TRUE),
-         human_v2 = list(per_genome_draws = TRUE, sharpen = "contrast", contrast_mean = 1.03, contrast_sd = 0.15,
+         human_v2 = list(start_ratio = 8, stop_ratio = 8, per_genome_draws = TRUE, sharpen = "contrast", contrast_mean = 1.03, contrast_sd = 0.15,
                          smooth = FALSE, pause_sd = 0.75, pause_prob = 0.8, pp_stall = TRUE, pro_run = TRUE,
                          field = residual_field_options(field_var = c(0.04, 0.05, 0.155), field_scales = c(3, 12, 400),
                                                         shared = 0.72, gene_sd = 0.62,

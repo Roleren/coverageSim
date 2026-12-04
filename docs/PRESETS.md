@@ -20,6 +20,14 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | Fragment geometry | human ultraperiodic track (`ultraperiodic_rfp_geometry()`: 155 libraries / 31 studies, frame 0 0.91, 28-29 nt 96%, 21 nt 3%), no frame bias | `realistic_rfp_settings()`: one real library geometry per simulated library from `rfp_geometry_bank()` | as realistic (one real library per simulated study from `rfp_geometry_bank()`), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
 | Technical artefacts (BAM output) | 5% multimapped molecules, 2% PCR duplicates | 12% multimapped (1 secondary) + 3% contaminant molecules (2 rRNA + 1 paralog source), 10% PCR duplicates | 35% multimapped (2 secondaries) + 6% contaminant molecules (3 rRNA + 2 paralog sources), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
 
+## Start / stop codon peaks (2026-12-04)
+
+`codon_bias_options(start_ratio, stop_ratio)` sets the in-frame read excess at the start codon and at the stop codon
+relative to a typical codon. Preset defaults: human_v2 / realistic 8 / 8, clean 6 / 6, noisy 3 / 3 (noisy is
+deliberately blurred). Source: in-frame start and stop ratios measured on the real Carina v2 libraries (claude-megafst
+`coveragesim_peaks_20261203/REPORT.md`, `peaks.R`; table `carina_v2_ratios.csv`). NULL keeps the weight of the
+`seq_bias` table (the previous behaviour). Test: `tests/testthat/test_start_stop_peaks.R`.
+
 ## Clean preset since 2026-12-03
 
 "clean" is now built like "noisy", in the opposite direction: the codon layer is human_v2 turned down

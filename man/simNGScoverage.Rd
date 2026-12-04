@@ -247,7 +247,19 @@ with log-uniform copies in \code{spike_multiplicity} (default 1e3 to 1e5).
 Sites are drawn with \code{spike_seed} (default 1) and do not change the other
 draws. Spike reads are primary records without duplicate flag
 (\code{is_spike = TRUE} in the artifact truth); with \code{ground_truth} each
-library also gets a \code{_spike_truth.tsv}.}
+library also gets a \code{_spike_truth.tsv}.
+Contaminant and paralog sources (opt-in, off by default): \code{contaminant_sources} (rRNA1..k) and
+\code{paralog_sources} (paralog1..k) are virtual sources, no sequence is added to the genome. Each source has
+\code{contaminant_hot_sites} (default 3) hot positions, i.e. one read sequence; each hot site maps to
+\code{contaminant_targets} (c(min, max) targets, default 2-6; \code{paralog_targets}, default 2) transcripts at
+one position each, so its reads are multimappers (NH = number of targets, one primary + secondary records,
+\code{is_contaminant = TRUE}) that make a spike at each target. \code{contaminant_fraction} (default 0.03)
+of the biological molecules are added as contaminant molecules, split over the sources and hot sites with
+geometrically falling weights (\code{contaminant_decay}, default 0.5); lengths from
+\code{contaminant_lengths} (default 26:32). Sites are drawn with \code{contaminant_seed} (default 2), shared by
+all libraries, and do not change the other draws. Truth: with \code{ground_truth} each library also gets
+\code{_multimap_truth.tsv} (source_seq, source_pos, target_gene, target_pos, n_reads, type), whose n_reads sum
+to the number of contaminant records. The first target's sequence is used for all records of a hot site.}
 
 \item{ground_truth}{FALSE, TRUE, or a directory path. In simulated-RPF mode, TRUE
 writes one compressed fragment truth table next to each simulated library.}
