@@ -111,7 +111,7 @@ other effects the simulator lacks). No preset produces the < 25 nt reads of real
 `simulation_preset("realistic_heterogeneous_multistudy")` = "realistic" plus two opt-in layers (2026-11-30; Håkon has not decided on a
 default change, so "realistic" is unchanged): `study_profile_options("gamma", alpha = 1.3, corr_length = 5,
 library_alpha = 8)` (hierarchical consensus -> study -> library codon profile), `frame_variation_options(sd = 0.15)`
-(gene-level frame share). The mappability layer is not in the preset (review 2026-12-02: on a random simulated genome
+(gene-level frame share; 0.08 with `frame_spread = TRUE`). The mappability layer is not in the preset (review 2026-12-02: on a random simulated genome
 it masks ~0 sites but still builds the k-mer index); add `mappability_options("track", ...)` with a real-genome track.
 Not covered: RUST at the P/A sites stays flat (the study / library factors are per codon position, not per codon
 identity), and the -5 end-bias peak of real libraries is not produced by these layers. Values from claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md` (study alpha 1.2-1.5 per codon,

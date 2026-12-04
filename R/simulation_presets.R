@@ -305,12 +305,15 @@ realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE) {
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",
-                         "alpha 8 per codon) and gene-level frame-share variation (sd 0.15). No mappability mask",
+                         "alpha 8 per codon) and gene-level frame-share variation (sd 0.15; 0.08 with frame_spread). No mappability mask",
                          "(a random simulated genome is ~fully unique at 28 nt; add mappability_options('track', ...)",
                          "for a real-genome track).")
+  # gene-level frame variation: sd 0.15; with frame_spread 0.08 (the low end of the real range, ~0.09 measured): the
+  # bank geometry already carries each library's pooled frame leakage, so a larger shift share double counts it and
+  # pulls frame 0 down (sd 0.15: slope 0.76 against the bank library instead of 0.97)
   p$options <- c(p$options, list(
     coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, corr_length = 5, library_alpha = 8,
                                                       library_family = "gamma", library_corr_length = 0),
-    coverageSim.frame_variation = frame_variation_options(sd = 0.15)))
+    coverageSim.frame_variation = frame_variation_options(sd = if (isTRUE(frame_spread)) 0.08 else 0.15)))
   structure(c(list(name = "realistic_heterogeneous_multistudy"), p), class = "simulation_preset")
 }

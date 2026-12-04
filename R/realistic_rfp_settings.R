@@ -29,6 +29,9 @@
 #' @param geometry_unit "study" (default) or "library": how bank geometries are assigned (ignored for the legacy
 #'  geometry).
 #' @param geometry_seed integer, seed of the bank assignment (deterministic from library and study names).
+#' @param geometry_pick "random" (default since 2026-12-04): the seed draws a random permutation of the bank, so
+#'  different seeds give independent random draws of real studies; "sequential": the former rule, under which
+#'  consecutive seeds pick neighbouring studies in name order (kept to reproduce earlier runs).
 #' @param frame_spread logical (opt-in, default FALSE; needs \code{geometry = "bank"}). TRUE gives every simulated
 #'  library the frame-0 share of its real bank library, so simulated studies differ like real ones: the wide bank
 #'  (\code{rfp_geometry_bank(wide = TRUE)}, pooled frame 0 >= 0.4, real p10-p90 0.43-0.75), no extra frame bias (the
@@ -47,8 +50,8 @@
 #' @export
 realistic_rfp_settings <- function(frame_strength = 0.25, geometry = c("bank", "legacy_SRR12651187"),
                                    geometry_unit = c("study", "library"), geometry_seed = 1L,
-                                   frame_spread = FALSE) {
-  geometry <- match.arg(geometry); geometry_unit <- match.arg(geometry_unit)
+                                   frame_spread = FALSE, geometry_pick = c("random", "sequential")) {
+  geometry <- match.arg(geometry); geometry_unit <- match.arg(geometry_unit); geometry_pick <- match.arg(geometry_pick)
   if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
     stop("frame_spread must be TRUE or FALSE")
   }
@@ -65,7 +68,7 @@ realistic_rfp_settings <- function(frame_strength = 0.25, geometry = c("bank", "
     bank <- rfp_geometry_bank(wide = frame_spread)
     fg$distribution <- data.table::as.data.table(bank$median)
     fg$geometry_bank <- list(table = data.table::as.data.table(bank$bank), unit = geometry_unit,
-                             seed = as.integer(geometry_seed))
+                             seed = as.integer(geometry_seed), pick = geometry_pick)
   }
   if (frame_spread) {
     fg$frame_bias <- list(source = "none")
@@ -114,12 +117,13 @@ rfp_geometry_bank <- function(wide = FALSE) {
   readRDS(path)
 }
 
-# Validate fragment_geometry$geometry_bank: NULL (off) or list(table, unit = "study"/"library", seed, widen),
+# Validate fragment_geometry$geometry_bank: NULL (off) or list(table, unit = "study"/"library", seed, widen, pick =
+# "random" (default) / "sequential"),
 # widen = NULL (bank geometry as is) or list(offset_jitter, short_share, short_lengths) for widen_geometry().
 normalize_geometry_bank <- function(bank) {
   if (is.null(bank)) return(NULL)
   if (!is.list(bank) || is.data.frame(bank)) stop("fragment_geometry$geometry_bank must be a list with a table")
-  unknown <- setdiff(names(bank), c("table", "unit", "seed", "widen"))
+  unknown <- setdiff(names(bank), c("table", "unit", "seed", "widen", "pick"))
   if (length(unknown)) stop("Unknown fragment_geometry$geometry_bank field(s): ", paste(unknown, collapse = ", "))
   tab <- bank$table
   if (is.character(tab)) tab <- readRDS(tab)$bank
@@ -131,7 +135,9 @@ normalize_geometry_bank <- function(bank) {
   unit <- if (is.null(bank$unit)) "study" else bank$unit
   if (!unit %in% c("study", "library")) stop("fragment_geometry$geometry_bank$unit must be 'study' or 'library'")
   seed <- if (is.null(bank$seed)) 1L else as.integer(bank$seed)
-  list(table = tab[, ..need], unit = unit, seed = seed, widen = normalize_geometry_widen(bank$widen))
+  pick <- if (is.null(bank$pick)) "random" else bank$pick
+  if (!pick %in% c("random", "sequential")) stop("fragment_geometry$geometry_bank$pick must be 'random' or 'sequential'")
+  list(table = tab[, ..need], unit = unit, seed = seed, widen = normalize_geometry_widen(bank$widen), pick = pick)
 }
 
 # Validate the widening of bank geometries (noisy preset): NULL (off) or offset_jitter in [0, 1/3], short_share in
@@ -197,16 +203,25 @@ widen_geometry <- function(distribution, offset_jitter = 0.2, short_share = 0.08
 
 # The bank library a simulated library gets: deterministic from the study / library names and the seed, so it
 # does not use or change the session random state and does not depend on library order.
+# pick = "random" (default since 2026-12-04): the seed draws a permutation of the bank (with a local seed, the session
+# random state is untouched) and the names index into it, so consecutive seeds give unrelated draws. pick =
+# "sequential": the former rule (name seed + seed) mod n, under which consecutive seeds pick neighbouring studies in
+# name order; kept to reproduce earlier runs.
 geometry_bank_pick <- function(bank, library, study = "study1") {
   runs <- unique(bank$table[, .(study, run)])
-  if (identical(bank$unit, "library")) {
-    i <- (name_seed(library) + bank$seed) %% nrow(runs) + 1L
-    return(runs$run[i])
+  random <- !identical(bank$pick, "sequential")
+  # Seeds are summed in double precision and folded back into the integer range: seed + study hash can exceed
+  # .Machine$integer.max for a valid seed (e.g. 2147383647), which gave NA and an error in set.seed().
+  pos <- function(name, n, seed) {
+    k <- name_seed(name) %% n + 1L
+    if (random) with_seed(as.integer(as.numeric(seed) %% .Machine$integer.max), sample.int(n))[k]
+    else as.integer((as.numeric(name_seed(name)) + as.numeric(seed)) %% n) + 1L
   }
+  if (identical(bank$unit, "library")) return(runs$run[pos(library, nrow(runs), bank$seed)])
   studies <- unique(runs$study)
-  st <- studies[(name_seed(study) + bank$seed) %% length(studies) + 1L]
+  st <- studies[pos(study, length(studies), bank$seed)]
   in_study <- runs[runs$study == st, run]
-  in_study[(name_seed(library) + bank$seed) %% length(in_study) + 1L]
+  in_study[pos(library, length(in_study), as.numeric(bank$seed) + if (random) as.numeric(name_seed(st)) else 0)]
 }
 
 # Geometry of simulated library `library` (study `study`): the bank library's distribution in place of

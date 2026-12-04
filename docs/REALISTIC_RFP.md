@@ -21,6 +21,16 @@ with >= 5% of the length's best in-frame fraction). Its length shares are from a
 fragments included: SRR12651187 is a 2-5A / RNase L study), which makes them bimodal (26 and 31 nt) while its CDS
 reads peak at 29 nt. Frame bias for both: `learn_end_bias(by_length = TRUE)$frame_bias` of SRR12651187 at 0.25.
 
+## Which bank library a seed gets (2026-12-04)
+
+`geometry_seed` picks the real study (and library) from the bank. Default `geometry_pick = "random"`: the seed draws a
+permutation of the bank, so different seeds are independent random draws of real studies. `geometry_pick =
+"sequential"` keeps the earlier rule, under which consecutive seeds picked neighbouring studies in name order
+(reproduces runs before 2026-12-04; e.g. seed 1 gave SRR12730636, now SRR24474729). In
+`"realistic_heterogeneous_multistudy"` with `frame_spread = TRUE` the gene-level frame variation is sd 0.08 instead of
+0.15: the wide bank already carries each library's frame leakage (sd 0.15 pulled frame 0 down, slope 0.76 against the
+bank library).
+
 ## Frame spread between studies (opt-in, 2026-12-03)
 
 `realistic_rfp_settings(frame_spread = TRUE)` / `simulation_preset("realistic", frame_spread = TRUE)` (also

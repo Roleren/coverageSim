@@ -9,7 +9,8 @@ realistic_rfp_settings(
   geometry = c("bank", "legacy_SRR12651187"),
   geometry_unit = c("study", "library"),
   geometry_seed = 1L,
-  frame_spread = FALSE
+  frame_spread = FALSE,
+  geometry_pick = c("random", "sequential")
 )
 }
 \arguments{
@@ -29,6 +30,10 @@ bank's frame leakage, offsets -1/+1, is the library's measured frame profile, RN
 kernel that keeps the frame (\code{c(0.5, 0, 0, 10, 0, 0, 0.5)}: the default kernel's +-1 / +-2 nt smear moves 35\%
 of the signal out of frame on top of the bank's own leakage). Simulated frame 0 then equals the bank library's
 (slope 1.00, 8 libraries 0.61-0.80); without it the simulation compresses it (0.32 + 0.38 x bank frame 0).}
+
+\item{geometry_pick}{"random" (default since 2026-12-04): the seed draws a random permutation of the bank, so
+different seeds give independent random draws of real studies; "sequential": the former rule, under which
+consecutive seeds pick neighbouring studies in name order (kept to reproduce earlier runs).}
 }
 \value{
 a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry} (with \code{frame_spread = TRUE} also
