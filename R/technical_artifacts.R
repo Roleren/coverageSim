@@ -311,6 +311,64 @@ as_reference_orientation <- function(sequence, strand) {
   sequence
 }
 
+# Secondary alignment records for the multimapping molecules `selected`: each gets `k` partner alignments drawn
+# uniformly from the molecules of its fragment length that sit at a different alignment (distinct partners when the
+# group has at least k of them, else with replacement), and every record carries the molecule's own sequence.
+# Vectorized (2026-12-04): partners are drawn for all molecules at once and only clashes (same alignment as the
+# molecule, or a repeated partner) are redrawn; one indexed copy and one reverse-complement call for all records.
+# The former per-molecule loop (copy + filter + reverseComplement per molecule) took ~85 % of a noisy run.
+# Same distribution as before, but a different random stream, so a fixed seed gives other (equally valid) partners.
+secondary_alignment_records <- function(primary, selected, alternatives, alignment_key, k) {
+  len <- as.character(primary$fragment_length)
+  grp_size <- vapply(alternatives, length, integer(1))
+  same_key <- stats::ave(seq_along(alignment_key), len, alignment_key, FUN = length)
+  n_mol <- length(selected)
+  mol <- rep(selected, each = k)
+  grp <- rep(seq_len(n_mol), each = k)  # one group of k records per selected molecule
+  n_choices <- grp_size[len[selected]] - same_key[selected]
+  replace <- rep(n_choices < k, each = k)
+  g_mol <- len[mol]
+  flat <- unlist(alternatives, use.names = FALSE)
+  offset <- stats::setNames(cumsum(c(0L, grp_size[-length(grp_size)])), names(alternatives))
+  draw <- function(rows) {
+    g <- g_mol[rows]
+    flat[offset[g] + 1L + floor(stats::runif(length(rows)) * grp_size[g])]
+  }
+  chosen <- integer(length(mol))
+  todo <- seq_along(mol)
+  for (round in seq_len(200L)) {
+    if (!length(todo)) break
+    chosen[todo] <- draw(todo)
+    bad <- alignment_key[chosen] == alignment_key[mol]
+    if (any(!replace)) {
+      # distinct partners per molecule: keep the first copy of a repeated partner, redraw the later ones
+      bad <- bad | (!replace & duplicated(paste(grp, chosen)))
+    }
+    todo <- which(bad)
+  }
+  if (length(todo)) {  # rare: groups where almost every molecule shares one alignment; exact per-row fallback
+    for (r in todo) {
+      i <- mol[r]
+      choices <- alternatives[[len[i]]]
+      choices <- choices[alignment_key[choices] != alignment_key[i]]
+      taken <- chosen[grp == grp[r] & seq_along(mol) != r]
+      if (!replace[r]) choices <- setdiff(choices, taken)
+      chosen[r] <- resample_values(choices, 1L)
+    }
+  }
+  result <- data.table::copy(primary[chosen])
+  result[, `:=`(
+    qname = primary$qname[mol],
+    sequence = primary$sequence[mol],
+    flag = bitwOr(ifelse(strand == "+", 0L, 16L), 256L),
+    nh = 1L + k,
+    is_secondary = TRUE,
+    source_molecule = primary$source_molecule[mol]
+  )]
+  result[, reference_sequence := as_reference_orientation(sequence, strand)]
+  result
+}
+
 simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
                                          spikes = NULL, models = NULL,
                                          contaminants = NULL) {
@@ -360,30 +418,8 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
   secondary <- primary[0]
   if (length(selected_multi)) {
     primary[selected_multi, nh := 1L + settings$secondary_alignments]
-    secondary <- data.table::rbindlist(lapply(selected_multi, function(i) {
-      choices <- alternatives[[as.character(primary$fragment_length[i])]]
-      choices <- choices[alignment_key[choices] != alignment_key[i]]
-      chosen <- resample_values(choices, settings$secondary_alignments,
-                                replace = length(choices) < settings$secondary_alignments)
-      result <- data.table::copy(primary[chosen])
-      # A multimapper is one molecule reported at several locations, so every
-      # record has to carry that molecule's own sequence rather than the
-      # sequence of the fragment whose coordinates were borrowed. Both columns
-      # are set: `sequence` in read direction, and `reference_sequence` turned
-      # to the strand of this location, because that is the one written to SAM.
-      result[, `:=`(
-        qname = primary$qname[i],
-        sequence = primary$sequence[i],
-        reference_sequence = as_reference_orientation(
-          rep(primary$sequence[i], .N), strand
-        ),
-        flag = bitwOr(ifelse(strand == "+", 0L, 16L), 256L),
-        nh = 1L + settings$secondary_alignments,
-        is_secondary = TRUE,
-        source_molecule = primary$source_molecule[i]
-      )]
-      result
-    }))
+    secondary <- secondary_alignment_records(primary, selected_multi, alternatives, alignment_key,
+                                             settings$secondary_alignments)
   }
   spiked <- spike_records(spikes, models)
   contam <- if (has_contaminants(settings)) contaminant_records(contaminants, original_count, settings, models)
