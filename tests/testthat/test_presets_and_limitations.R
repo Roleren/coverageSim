@@ -159,9 +159,11 @@ test_that("cut-site flank table: off is the old behaviour; on favours the base o
 })
 
 test_that("scan_coupling = 0 makes uORF translation independent of the CDS; default 1 keeps leaky scanning", {
-  p1 <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0)
-  p0 <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0.5, scan_coupling = 0)
-  ph <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0, scan_coupling = 0.5)
+  # p_init_translon = NULL: the uORF start uses p_init (ATG 0.8), as when this test was written; the default 0.3 would
+  # change the expected numbers but not what is tested.
+  p1 <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0, p_init_translon = NULL)
+  p0 <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0.5, scan_coupling = 0, p_init_translon = NULL)
+  ph <- rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0, scan_coupling = 0.5, p_init_translon = NULL)
   x1 <- rdg_gene_loads(11L, 40L, "uORF", "ATG", L = 100L, C = 400L, params = p1)
   x0 <- rdg_gene_loads(11L, 40L, "uORF", "ATG", L = 100L, C = 400L, params = p0)
   xh <- rdg_gene_loads(11L, 40L, "uORF", "ATG", L = 100L, C = 400L, params = ph)
