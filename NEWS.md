@@ -103,6 +103,8 @@
   translons at 0.3 the ATF4-like response to a longer `reinit_distance` is much
   weaker (CDS gain under ISR 3.7x -> 1.1x in the test gene). The old behaviour:
   `rdg_parameters(p_init_translon = NULL, uoorf_cds_factor = 1)`.
+  `uoorf_cds_factor` is skipped when `scan_coupling = 0` (decoupled features do
+  not suppress the CDS, as documented).
   `simulation_preset()` does not call `simRDGflow()` and is unchanged.
 
 * New opt-in faster fragment draw: `options(coverageSim.fragment_draw = "two_stage")`

@@ -75,7 +75,8 @@ same 62 genes (variance of logit usage 1.66 vs 1.69 real).}
 the CDS initiations for every overlapping uoORF of the gene, on top of the ribosomes the uoORF already takes from
 the scanning flux. Overlapping uoORFs repress the clean CDS more than the flow model alone predicts: with
 \code{p_init_translon = 0.3}, 0.8 lowers the held-out RMSE (logit) to 0.93 and moves the uoORF effect (logit
-slope) from -0.65 to -1.01 (real -1.15).}
+slope) from -0.65 to -1.01 (real -1.15). Not applied when \code{scan_coupling = 0} (decoupled features do not
+suppress the CDS); applied in full for any \code{scan_coupling > 0}.}
 
 \item{translon_exempt}{genes that keep the start-codon table (\code{p_init}) for their leader translons although
 \code{p_init_translon} is set (no per-gene factor either). Default \code{"auto"}: when a condition changes

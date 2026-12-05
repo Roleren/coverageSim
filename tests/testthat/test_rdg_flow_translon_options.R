@@ -60,6 +60,18 @@ test_that("uoorf_cds_factor represses the CDS once per overlapping uoORF", {
                                                  params = old_params(reinit_max = 0))$cds_initiations)
 })
 
+test_that("uoorf_cds_factor is skipped when scan_coupling = 0 (CDS not suppressed), applied for scan_coupling > 0", {
+  args <- list(starts = c(11L, 60L), ends = c(40L, 150L), classes = c("uORF", "uoORF"),
+               start_codons = c("ATG", "ATG"), L = 100L, C = 400L)
+  dec <- function(f) do.call(rdg_gene_loads, c(args, list(params = rdg_parameters(
+    p_init_translon = NULL, uoorf_cds_factor = f, reinit_max = 0, scan_coupling = 0))))
+  expect_equal(dec(0.5)$cds_initiations, dec(1)$cds_initiations)
+  expect_equal(dec(0.5)$initiations, dec(1)$initiations)
+  part <- function(f) do.call(rdg_gene_loads, c(args, list(params = rdg_parameters(
+    p_init_translon = NULL, uoorf_cds_factor = f, reinit_max = 0, scan_coupling = 0.5))))
+  expect_equal(part(0.5)$cds_initiations, part(1)$cds_initiations * 0.5)
+})
+
 test_that("p_init_translon applies only to translon_classes (default leader classes)", {
   d <- rdg_gene_loads(500L, 560L, "dORF", "ATG", L = 100L, C = 400L, params = rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0))
   d_old <- rdg_gene_loads(500L, 560L, "dORF", "ATG", L = 100L, C = 400L, params = old_params(p_init = c(ATG = 0.8), reinit_max = 0))

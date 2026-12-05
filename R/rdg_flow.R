@@ -62,7 +62,8 @@
 #'  the CDS initiations for every overlapping uoORF of the gene, on top of the ribosomes the uoORF already takes from
 #'  the scanning flux. Overlapping uoORFs repress the clean CDS more than the flow model alone predicts: with
 #'  \code{p_init_translon = 0.3}, 0.8 lowers the held-out RMSE (logit) to 0.93 and moves the uoORF effect (logit
-#'  slope) from -0.65 to -1.01 (real -1.15).
+#'  slope) from -0.65 to -1.01 (real -1.15). Not applied when \code{scan_coupling = 0} (decoupled features do not
+#'  suppress the CDS); applied in full for any \code{scan_coupling > 0}.
 #' @param translon_exempt genes that keep the start-codon table (\code{p_init}) for their leader translons although
 #'  \code{p_init_translon} is set (no per-gene factor either). Default \code{"auto"}: when a condition changes
 #'  \code{reinit_distance} (an ISR-type scenario), every gene with the delayed-reinitiation layout (a translated uORF
@@ -241,9 +242,11 @@ rdg_gene_loads <- function(starts, ends, classes, start_codons, L, C, params,
     pending_pos <- c(pending_pos, e[i] + params$reinit_distance)
     pending_amount <- c(pending_amount, coupling * ini * reinit[i])
   }
-  # Extra repression of the CDS by every overlapping uoORF (uoorf_cds_factor).
+  # Extra repression of the CDS by every overlapping uoORF (uoorf_cds_factor). Skipped when scan_coupling == 0:
+  # decoupled features do not suppress the CDS (see the scan_coupling documentation).
   n_uo <- sum(classes == "uoORF")
-  if (n_uo > 0L && !is.null(params$uoorf_cds_factor) && params$uoorf_cds_factor != 1)
+  coupling <- if (is.null(params$scan_coupling)) 1 else params$scan_coupling
+  if (n_uo > 0L && coupling > 0 && !is.null(params$uoorf_cds_factor) && params$uoorf_cds_factor != 1)
     initiations[1] <- initiations[1] * params$uoorf_cds_factor^n_uo
   load <- initiations * len
   list(initiations = initiations[-1], load = load[-1],
