@@ -125,7 +125,10 @@ test_that("run_simulation_preset runs a tiny clean simulation and restores optio
   expect_null(getOption("coverageSim.codon_bias"))
   f <- ORFik::filepath(e, "default")
   expect_length(f, 1L)
-  expect_gt(sum(S4Vectors::mcols(ORFik::fimport(f[1]))$score), 0)
+  # Since 307212a the clean preset has technical artefacts (duplicates, multimapping) and writes a BAM, whose records
+  # carry no score column; count records then (collapsed formats carry the read count in score).
+  x <- ORFik::fimport(f[1]); sc <- S4Vectors::mcols(x)$score
+  expect_gt(if (is.null(sc)) length(x) else sum(sc), 0)
 })
 
 test_that("cut-site flank table: off is the old behaviour; on favours the base outside the cut", {
