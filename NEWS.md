@@ -1,5 +1,17 @@
 # coverageSim (development version)
 
+* `uoorf_cds_factor` now also scales the reinitiation after the CDS: the CDS initiation and the amount of
+  ribosomes that reinitiate after it (`reinit_after_cds`, relevant for dORFs) both use the repressed value (still
+  skipped for `scan_coupling = 0`). The scanning flux handed on to later starts is unchanged (the ribosomes the factor
+  removes are treated as lost). Only genes with a uoORF and a feature after the CDS change: at the default
+  `reinit_after_cds = 0.05` by at most about 4% (median 3%) on the affected outputs, more when `reinit_after_cds` is
+  raised (up to ~30% at 0.5). Results are unchanged for `uoorf_cds_factor = 1`.
+
+* Multimapping artefacts are built vectorised (Carina, 2026-12-04; noisy preset ~3.6 h -> ~3.5 min per library). The
+  random stream changed: with a fixed seed the secondary alignments get other, equally valid partners, and because
+  contaminants are drawn after the secondaries from the same stream, the contaminant draws change too. Primary reads,
+  PCR duplicates and spikes are unchanged. Same rules and distribution as before.
+
 * `rdg_parameters(reinit_d0 = )` (opt-in, default NULL = the hard step, results
   unchanged): graded ternary-complex re-acquisition after a uORF. Reinitiating
   ribosomes load gradually while they scan, so the share reaching a start d nt past
