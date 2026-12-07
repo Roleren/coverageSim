@@ -72,6 +72,24 @@ test_that("uoorf_cds_factor is skipped when scan_coupling = 0 (CDS not suppresse
   expect_equal(part(0.5)$cds_initiations, part(1)$cds_initiations * 0.5)
 })
 
+test_that("uoorf_cds_factor also scales the reinitiation after the CDS (dORF fed by CDS reinitiation); scanning flux unscaled", {
+  # uoORF 100-489 (takes 0.8 of the flux), CDS 400-1000 (ini 0.16 at factor 1, 0.128 at 0.8), dORF 1200-1300.
+  # reinit_after_cds 0.5, reinit_distance 0, no other reinitiation: the dORF sees the scanning leftover (0.04; the
+  # ribosomes the factor removes from the CDS are treated as lost) plus the ribosomes that translated the CDS and reinitiate.
+  args <- list(starts = c(100L, 1200L), ends = c(489L, 1300L), classes = c("uoORF", "dORF"),
+               start_codons = c("ATG", "ATG"), L = 399L, C = 1000L)
+  pr <- function(f, ...) rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0, reinit_after_cds = 0.5, reinit_distance = 0,
+                                        p_init_translon = NULL, translon_exempt = NULL, uoorf_cds_factor = f, ...)
+  ld <- function(params) do.call(rdg_gene_loads, c(args, list(params = params)))
+  x1 <- ld(pr(1)); x8 <- ld(pr(0.8))
+  expect_equal(x1$cds_initiations, 0.16)
+  expect_equal(x1$initiations[2], 0.8 * (0.04 + 0.16 * 0.5))        # 0.096
+  expect_equal(x8$cds_initiations, 0.128)
+  expect_equal(x8$initiations[2], 0.8 * (0.04 + 0.128 * 0.5))       # 0.0832
+  expect_equal(x8$initiations[1], x1$initiations[1])                # the uoORF itself is unchanged
+  expect_equal(ld(pr(0.8, scan_coupling = 0)), ld(pr(1, scan_coupling = 0)))   # decoupled: the factor has no effect anywhere
+})
+
 test_that("p_init_translon applies only to translon_classes (default leader classes)", {
   d <- rdg_gene_loads(500L, 560L, "dORF", "ATG", L = 100L, C = 400L, params = rdg_parameters(p_init = c(ATG = 0.8), reinit_max = 0))
   d_old <- rdg_gene_loads(500L, 560L, "dORF", "ATG", L = 100L, C = 400L, params = old_params(p_init = c(ATG = 0.8), reinit_max = 0))

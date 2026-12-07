@@ -218,6 +218,11 @@ rdg_gene_loads <- function(starts, ends, classes, start_codons, L, C, params,
   scanning <- 1
   pending_pos <- numeric(0); pending_amount <- numeric(0)
   d0 <- params$reinit_d0
+  coupling <- if (is.null(params$scan_coupling)) 1 else params$scan_coupling
+  # Extra repression of the CDS by every overlapping uoORF (uoorf_cds_factor). Skipped when scan_coupling == 0:
+  # decoupled features do not suppress the CDS (see the scan_coupling documentation).
+  n_uo <- sum(classes == "uoORF")
+  cds_factor <- if (n_uo > 0L && coupling > 0 && !is.null(params$uoorf_cds_factor)) params$uoorf_cds_factor^n_uo else 1
   for (i in order_by_start) {
     joined <- pending_pos <= s[i]
     if (any(joined)) {
@@ -234,20 +239,17 @@ rdg_gene_loads <- function(starts, ends, classes, start_codons, L, C, params,
       }
     }
     ini <- p[i] * scanning
-    initiations[i] <- ini
-    coupling <- if (is.null(params$scan_coupling)) 1 else params$scan_coupling
+    # The CDS (i == 1) initiates less by cds_factor. The ribosomes it loses are not passed on to later starts (the
+    # scanning flux below uses the unscaled value: a modelling choice, they are treated as lost), but only ribosomes
+    # that really translated the CDS can reinitiate after it, so the reinitiation amount uses the scaled value.
+    ini_used <- if (i == 1L) ini * cds_factor else ini
+    initiations[i] <- ini_used
     scanning <- scanning - coupling * ini
     # Terminating ribosomes that resume scanning rejoin after re-acquiring a
     # ternary complex downstream of the stop.
     pending_pos <- c(pending_pos, e[i] + params$reinit_distance)
-    pending_amount <- c(pending_amount, coupling * ini * reinit[i])
+    pending_amount <- c(pending_amount, coupling * ini_used * reinit[i])
   }
-  # Extra repression of the CDS by every overlapping uoORF (uoorf_cds_factor). Skipped when scan_coupling == 0:
-  # decoupled features do not suppress the CDS (see the scan_coupling documentation).
-  n_uo <- sum(classes == "uoORF")
-  coupling <- if (is.null(params$scan_coupling)) 1 else params$scan_coupling
-  if (n_uo > 0L && coupling > 0 && !is.null(params$uoorf_cds_factor) && params$uoorf_cds_factor != 1)
-    initiations[1] <- initiations[1] * params$uoorf_cds_factor^n_uo
   load <- initiations * len
   list(initiations = initiations[-1], load = load[-1],
        cds_initiations = initiations[1], cds_load = load[1])
