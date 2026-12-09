@@ -197,14 +197,18 @@ has_added_base <- function(geometry) {
 # 3' end (its first base touches the end). They carry the nuclease cut-site preference, while five_prime_bias and
 # three_prime_bias (the bases inside the fragment) carry the ligation / RT chemistry. Where the flank runs past the
 # transcript the k-mer is "" and the fragment gets weight 1 for that end.
-end_flank_kmer <- function(transcript_sequence, tx_start, tx_end, bias, three_prime = FALSE) {
+# transcript_length: nchar(transcript_sequence), passed in when the caller knows it. transcript_sequence repeats one
+# whole transcript per candidate (millions of candidates), and nchar() scans every string in full, which took about
+# 70 % of a simulation with end bias; the caller counts each transcript once instead.
+end_flank_kmer <- function(transcript_sequence, tx_start, tx_end, bias, three_prime = FALSE,
+                           transcript_length = nchar(transcript_sequence)) {
   if (is.null(bias$table)) return(NULL)
   k <- unique(nchar(bias$table$kmer))
   if (length(k) != 1L) stop("Each end-bias table must use one k-mer length")
   from <- if (three_prime) tx_end + 1L else tx_start - k
   to <- from + k - 1L
   kmer <- substr(transcript_sequence, from, to)
-  kmer[from < 1L | to > nchar(transcript_sequence)] <- ""
+  kmer[from < 1L | to > transcript_length] <- ""
   kmer
 }
 
@@ -870,10 +874,13 @@ fragment_candidates <- function(signal_table, transcript_models, candidates,
   } else 0L]
   five_flank <- three_flank <- NULL
   if (needs_candidate_sequence(geometry)) {
+    transcript_length <- vapply(used_models, function(model) nchar(model$sequence),
+                                integer(1))[model_index[pairs$signal_row]]
     five_flank <- end_flank_kmer(transcript_sequence, pairs$tx_start, pairs$tx_end,
-                                 geometry$five_prime_flank_bias)
+                                 geometry$five_prime_flank_bias, transcript_length = transcript_length)
     three_flank <- end_flank_kmer(transcript_sequence, pairs$tx_start, pairs$tx_end,
-                                  geometry$three_prime_flank_bias, three_prime = TRUE)
+                                  geometry$three_prime_flank_bias, three_prime = TRUE,
+                                  transcript_length = transcript_length)
   }
   pairs[, end_bias_weight := end_bias_weight(
     sequence, fragment_length,
