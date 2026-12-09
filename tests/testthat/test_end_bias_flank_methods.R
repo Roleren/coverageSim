@@ -113,8 +113,12 @@ test_that("the simulated added 5' base is clipped or hidden as the upstream base
   set.seed(3)
   plain <- make_simulated_rpf_fragments(fixture$signal, fixture$models, 28:29, flank_geometry(fixture))
   expect_false("added_base" %in% names(plain))
-  # multimapping artefacts do not support it yet
-  expect_error(simulate_alignment_artifacts(f, list(multimapping_rate = .1)), "added_base")
+  # multimapping artefacts work with it (2026-12-04; was an error): SEQ length matches the cigar everywhere
+  r <- simulate_alignment_artifacts(f, list(multimapping_rate = .1))
+  qlen <- vapply(regmatches(r$cigar, gregexpr("[0-9]+[MIS=X]", r$cigar)),
+                 function(x) sum(as.integer(sub("[A-Z=]$", "", x))), 0)
+  expect_true(any(r$is_secondary))
+  expect_identical(nchar(r$reference_sequence), as.integer(qlen))
 })
 
 test_that("truth check: learn_end_bias(added_base = 'auto') recovers the simulated truth", {

@@ -318,8 +318,9 @@ as_reference_orientation <- function(sequence, strand) {
 # molecule, or a repeated partner) are redrawn; one indexed copy and one reverse-complement call for all records.
 # The former per-molecule loop (copy + filter + reverseComplement per molecule) took ~85 % of a noisy run.
 # Same distribution as before, but a different random stream, so a fixed seed gives other (equally valid) partners.
-secondary_alignment_records <- function(primary, selected, alternatives, alignment_key, k) {
-  len <- as.character(primary$fragment_length)
+secondary_alignment_records <- function(primary, selected, alternatives, alignment_key, k,
+                                        read_group = as.character(primary$fragment_length)) {
+  len <- read_group
   grp_size <- vapply(alternatives, length, integer(1))
   same_key <- stats::ave(seq_along(alignment_key), len, alignment_key, FUN = length)
   n_mol <- length(selected)
@@ -365,7 +366,11 @@ secondary_alignment_records <- function(primary, selected, alternatives, alignme
     is_secondary = TRUE,
     source_molecule = primary$source_molecule[mol]
   )]
-  result[, reference_sequence := as_reference_orientation(sequence, strand)]
+  # SEQ is the molecule's read in read direction (with its added 5' base, if any), turned to this location's strand
+  read_seq <- if ("added_base" %in% names(primary)) {
+    as_reference_orientation(primary$reference_sequence[mol], primary$strand[mol])  # undo the primary's orientation
+  } else primary$sequence[mol]
+  result[, reference_sequence := as_reference_orientation(read_seq, strand)]
   result
 }
 
@@ -373,12 +378,6 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
                                          spikes = NULL, models = NULL,
                                          contaminants = NULL) {
   settings <- normalize_technical_artifacts(technical_artifacts)
-  # Secondary alignments borrow another molecule's cigar and rebuild SEQ from `sequence` (the footprint), which
-  # does not hold the added 5' base; not supported together yet.
-  if (settings$multimapping_rate > 0 && "added_base" %in% names(fragment_table) &&
-      any(fragment_table$added_base != "none")) {
-    stop("fragment_geometry$added_base cannot be combined with technical_artifacts$multimapping_rate > 0 yet")
-  }
   primary <- expand_fragment_records(fragment_table)
   original_count <- nrow(primary)
 
@@ -398,7 +397,12 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
 
   alignment_key <- paste(primary$seqnames, primary$start, primary$cigar,
                          primary$strand, sep = ":")
-  alternatives <- split(seq_len(original_count), primary$fragment_length)
+  # Partners come from molecules with the same read length: the same footprint length and, with the
+  # non-templated 5' base (fragment_geometry$added_base), the same added-base state (its cigar has one more base).
+  read_group <- if ("added_base" %in% names(primary)) {
+    paste0(primary$fragment_length, ifelse(primary$added_base == "none", "", "+1"))
+  } else as.character(primary$fragment_length)
+  alternatives <- split(seq_len(original_count), read_group)
   requested_multi <- stats::rbinom(
     1L, original_count, settings$multimapping_rate
   )
@@ -410,7 +414,7 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
   eligible <- if (requested_multi > 0L) {
     keys_per_length <- vapply(alternatives, function(idx)
       length(unique(alignment_key[idx])), integer(1))
-    unname(keys_per_length[as.character(primary$fragment_length)] > 1L)
+    unname(keys_per_length[read_group] > 1L)
   } else logical(original_count)
   selected_multi <- if (requested_multi > 0L && any(eligible)) {
     resample_values(which(eligible), min(requested_multi, sum(eligible)))
@@ -419,7 +423,7 @@ simulate_alignment_artifacts <- function(fragment_table, technical_artifacts,
   if (length(selected_multi)) {
     primary[selected_multi, nh := 1L + settings$secondary_alignments]
     secondary <- secondary_alignment_records(primary, selected_multi, alternatives, alignment_key,
-                                             settings$secondary_alignments)
+                                             settings$secondary_alignments, read_group)
   }
   spiked <- spike_records(spikes, models)
   contam <- if (has_contaminants(settings)) contaminant_records(contaminants, original_count, settings, models)
