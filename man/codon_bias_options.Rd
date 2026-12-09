@@ -104,7 +104,11 @@ P-site smear kernel applied after the pauses, footprint-GC bias. Default \code{l
 \item{seed}{integer seed for the per-genome draws.}
 
 \item{start_ratio, stop_ratio}{numeric > 0 or NULL (default NULL = the weight of the \code{seq_bias} table). Initiation and
-termination peaks: the site weight of the start codon / of the stop codon relative to the median ordinary codon,
+termination peaks: the site weight of an initiating / terminating ribosome relative to the median ordinary codon.
+It sits on that ribosome's decoding-site codon: with an A-site weight track (\code{site_reference = "a_site"},
+e.g. the geometry bank) the codon after the start codon and the stop codon; with a P-site track the start codon
+and the last sense codon (start codon in the P site, stop codon in the A site; since 2026-12-09, before always
+the start and the stop codon),
 imposed on the final per-nucleotide weights (after smoothing, pauses and RNase smear, which would otherwise fill
 them in). The bundled table is the motif-wise median of ten libraries; the stop codon (\code{*}) comes out at 0.1 x
 an ordinary codon (stop-codon P-site dip), so without \code{stop_ratio} the simulated coverage has no termination

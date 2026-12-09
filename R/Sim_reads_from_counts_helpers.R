@@ -731,9 +731,18 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # after it come out close to real data through the chain as it is.
   start_ratio <- NULL
   cb_peaks <- codon_bias_options()
+  # Codon (1-based, in the weight vector) that carries the start / stop value. The weight vector is indexed by the
+  # decoding site: the A site when a_shift = 0 (site_reference "a_site", e.g. the geometry bank), else the P site.
+  # The table's own start-codon dip belongs on the start codon itself (codon 1). The explicit peaks are ribosomes:
+  # an initiating ribosome has the start codon in the P site, so its A site is codon 2; a terminating ribosome has
+  # the stop codon in the A site, so its P site is the last sense codon (2026-12-09: the peaks sat one codon off,
+  # start-peak offset 15 nt vs stop-peak 12 nt for 28 nt reads; real data 12 / 12).
+  start_site <- 1L
+  stop_back <- if (isTRUE(a_shift == 0L)) 0L else 1L
   if (!is.null(alpha_matrix) && !is.null(cb_peaks$start_ratio)) {
     # explicit initiation peak (codon_bias_options(start_ratio)): the same imposition, with the user's ratio
     start_ratio <- rep(cb_peaks$start_ratio, length(alpha_matrix))
+    start_site <- if (isTRUE(a_shift == 0L)) 2L else 1L
   } else if (!is.null(alpha_matrix) &&
       isTRUE(attr(alpha_matrix, "start_codon_marked"))) {
     start_ratio <- vapply(alpha_matrix, function(a) {
@@ -926,16 +935,17 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
       n_codons <- length(alpha_matrix[[i]])
       margin <- (length(codon_ac_rnase_alphas) - 3L * n_codons) %/% 2L
       ordinary <- margin + 1L + 3L * seq.int(2L, n_codons - 3L)
-      codon_ac_rnase_alphas[margin + 1L] <- start_ratio[i] *
+      codon_ac_rnase_alphas[margin + 1L + 3L * (start_site - 1L)] <- start_ratio[i] *
         stats::median(codon_ac_rnase_alphas[ordinary])
     }
     if (!is.null(cb_peaks$stop_ratio) && !is.null(alpha_matrix) && length(alpha_matrix[[i]]) >= 5L) {
-      # termination peak (codon_bias_options(stop_ratio)): the stop codon's site weight (first nt of the last codon)
-      # relative to the median ordinary codon, as the start codon above
+      # termination peak (codon_bias_options(stop_ratio)): the site weight of the terminating ribosome's decoding
+      # codon (the stop codon for an A-site vector, the last sense codon for a P-site vector; first nt) relative to
+      # the median ordinary codon, as the start codon above
       n_codons <- length(alpha_matrix[[i]])
       margin <- (length(codon_ac_rnase_alphas) - 3L * n_codons) %/% 2L
       ordinary <- margin + 1L + 3L * seq.int(2L, n_codons - 3L)
-      codon_ac_rnase_alphas[margin + 1L + 3L * (n_codons - 1L)] <- cb_peaks$stop_ratio *
+      codon_ac_rnase_alphas[margin + 1L + 3L * (n_codons - 1L - stop_back)] <- cb_peaks$stop_ratio *
         stats::median(codon_ac_rnase_alphas[ordinary])
     }
     if (!is.null(zero_mask)) {
@@ -1219,7 +1229,11 @@ fill_missing_seqlengths <- function(seqinfo, fasta_file) {
 #' @param field list of \code{\link{residual_field_options}} arguments (S14): multi-scale study-shared log-field,
 #'  P-site smear kernel applied after the pauses, footprint-GC bias. Default \code{list()} = all off.
 #' @param start_ratio,stop_ratio numeric > 0 or NULL (default NULL = the weight of the \code{seq_bias} table). Initiation and
-#'  termination peaks: the site weight of the start codon / of the stop codon relative to the median ordinary codon,
+#'  termination peaks: the site weight of an initiating / terminating ribosome relative to the median ordinary codon.
+#'  It sits on that ribosome's decoding-site codon: with an A-site weight track (\code{site_reference = "a_site"},
+#'  e.g. the geometry bank) the codon after the start codon and the stop codon; with a P-site track the start codon
+#'  and the last sense codon (start codon in the P site, stop codon in the A site; since 2026-12-09, before always
+#'  the start and the stop codon),
 #'  imposed on the final per-nucleotide weights (after smoothing, pauses and RNase smear, which would otherwise fill
 #'  them in). The bundled table is the motif-wise median of ten libraries; the stop codon (\code{*}) comes out at 0.1 x
 #'  an ordinary codon (stop-codon P-site dip), so without \code{stop_ratio} the simulated coverage has no termination
