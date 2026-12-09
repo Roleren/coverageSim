@@ -236,7 +236,11 @@ end_flank_kmer <- function(transcript_sequence, tx_start, tx_end, bias, three_pr
 end_bias_weight <- function(sequence, fragment_length,
                             five_bias, three_bias,
                             five_flank_bias = NULL, three_flank_bias = NULL,
-                            five_flank_kmer = NULL, three_flank_kmer = NULL) {
+                            five_flank_kmer = NULL, three_flank_kmer = NULL,
+                            five_kmer = NULL, three_kmer = NULL) {
+  # five_kmer / three_kmer: the k-mers at the fragment's 5' / 3' end, when the caller cut them out already
+  # (fragment_candidates() does, so it never has to cut the whole fragment sequence); `sequence` is then only
+  # used for its length.
   lookup <- function(kmer, bias) {
     if (is.null(bias$table) || identical(bias$strength, 0)) {
       return(rep(1, length(sequence)))
@@ -272,8 +276,8 @@ end_bias_weight <- function(sequence, fragment_length,
     if (from_end) substr(sequence, nchar(sequence) - k + 1L, nchar(sequence))
     else substr(sequence, 1L, k)
   }
-  weight <- lookup(extract_kmer(five_bias), five_bias) *
-    lookup(extract_kmer(three_bias, TRUE), three_bias)
+  weight <- lookup(if (is.null(five_kmer)) extract_kmer(five_bias) else five_kmer, five_bias) *
+    lookup(if (is.null(three_kmer)) extract_kmer(three_bias, TRUE) else three_kmer, three_bias)
   # Cut-site terms (bases outside the fragment), multiplied in like a third and fourth end; a flank k-mer the
   # table does not list (also "" past the transcript end) is neutral.
   if (!is.null(five_flank_bias$table)) weight <- weight * lookup(five_flank_kmer, five_flank_bias)
@@ -860,14 +864,31 @@ fragment_candidates <- function(signal_table, transcript_models, candidates,
   # only when an end-bias or codon-bias table weights the candidates; otherwise
   # the columns stay NA and make_simulated_rpf_fragments() fills them for the
   # drawn fragments only, with the same values.
+  # Only the bases the weights look at are cut out here: the k-mer at each fragment end (end bias) and the codon at
+  # the site (codon bias). The whole fragment sequence stays NA and make_simulated_rpf_fragments() cuts it for the
+  # drawn fragments only, with the same values (cutting it for every candidate took most of an end-bias simulation).
+  pairs[, `:=`(sequence = NA_character_, codon = NA_character_)]
+  five_kmer <- three_kmer <- NULL
   if (needs_candidate_sequence(geometry)) {
     transcript_sequence <- vapply(used_models, function(model) model$sequence,
                                   character(1))[model_index[pairs$signal_row]]
-    pairs[, sequence := substr(transcript_sequence, tx_start, tx_end)]
-    pairs[, codon := substr(transcript_sequence, site_tx[signal_row],
-                            site_tx[signal_row] + 2L)]
-  } else {
-    pairs[, `:=`(sequence = NA_character_, codon = NA_character_)]
+    active <- function(bias) !is.null(bias$table) && !identical(bias$strength, 0)
+    kmer_k <- function(bias) {
+      k <- unique(nchar(bias$table$kmer))
+      if (length(k) != 1L) stop("Each end-bias table must use one k-mer length")
+      k
+    }
+    if (active(geometry$five_prime_bias)) {
+      five_kmer <- substr(transcript_sequence, pairs$tx_start,
+                          pairs$tx_start + kmer_k(geometry$five_prime_bias) - 1L)
+    }
+    if (active(geometry$three_prime_bias)) {
+      three_kmer <- substr(transcript_sequence, pairs$tx_end - kmer_k(geometry$three_prime_bias) + 1L,
+                           pairs$tx_end)
+    }
+    if (active(geometry$codon_bias)) {
+      pairs[, codon := substr(transcript_sequence, site_tx[signal_row], site_tx[signal_row] + 2L)]
+    }
   }
   pairs[, frame := if ("region_position" %in% names(signal_table)) {
     as.integer((signal_table$region_position[signal_row] - 1L) %% 3L)
@@ -886,7 +907,7 @@ fragment_candidates <- function(signal_table, transcript_models, candidates,
     sequence, fragment_length,
     geometry$five_prime_bias, geometry$three_prime_bias,
     geometry$five_prime_flank_bias, geometry$three_prime_flank_bias,
-    five_flank, three_flank
+    five_flank, three_flank, five_kmer, three_kmer
   )]
   pairs[, codon_bias_weight := fragment_feature_weights(
     codon, fragment_length, geometry$codon_bias, "codon"
@@ -895,7 +916,10 @@ fragment_candidates <- function(signal_table, transcript_models, candidates,
     frame, fragment_length, geometry$frame_bias, "frame"
   )]
   pairs[, bias_weight := end_bias_weight * codon_bias_weight * frame_bias_weight]
-  pairs[, probability := probability / sum(probability), by = signal_row]
+  # Group sum first (data.table's fast grouped sum), then divide: dividing inside `by` ran R once per position.
+  pairs[, probability_total := sum(probability), by = signal_row]
+  pairs[, probability := probability / probability_total]
+  pairs[, probability_total := NULL]
   pairs[, geometry_probability := probability]
   pairs
 }
