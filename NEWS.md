@@ -1,5 +1,21 @@
 # coverageSim (development version)
 
+* Codon dwell model on in the presets (Carina, 2026-12-09): `simulation_preset(codon_dwell = TRUE)` (default) sets
+  `options(coverageSim.codon_dwell = codon_dwell_preset("human"))` in "realistic" and
+  "realistic_heterogeneous_multistudy"; "noisy" the same with every library peaky (power 1.6, variance ratio 2.5,
+  via the new `codon_dwell_options(peaky_default)`); "clean" has none. Preset outputs with a fixed seed change
+  (coverage-matched RUST sd realistic 0.036 -> 0.066, real 0.05-0.08); `codon_dwell = FALSE` reproduces the former
+  presets exactly.
+
+* Explicit start / stop peaks (`codon_bias_options(start_ratio, stop_ratio)`) now sit on the decoding codon of the
+  initiating / terminating ribosome: with an A-site weight vector (`site_reference = "a_site"`, all presets) the
+  start peak moves from the start codon to codon 2 (start-peak offset now equals the stop-peak offset, as in real
+  libraries); with a P-site vector the stop peak moves to the last sense codon. Outputs that set `start_ratio`
+  (all presets) or `stop_ratio` with a P-site vector change. The table's own start-codon dip stays on codon 1.
+
+* `simulation_preset(uorf_counts = "realistic")` (opt-in; default "preset" unchanged): every preset uses the
+  realistic genome (human uORF counts, cap 5), so presets differ only in noise and artefacts.
+
 * Read-end biases are on in the presets (Carina, 2026-12-09): `simulation_preset(end_bias = TRUE)` (default) adds
   `method_end_bias("circularization", nuclease = "RNase I")` to "realistic" and "realistic_heterogeneous_multistudy",
   and the same at 1.5x strength with the non-templated 5' T (`added_base`) to "noisy"; "clean" has none.

@@ -87,7 +87,6 @@ preset_end_bias <- function(name, end_bias = TRUE) {
     list())
 }
 
-# Merge end-bias fields into the fragment geometry of a realistic_rfp_settings() list.
 # Codon dwell model of the presets (2026-12-09, Carina / problem list point 2): the per-codon x offset dwell model
 # (codon_dwell_preset("human"): H1 context offsets, study and library deviations) in realistic, the multistudy sketch
 # and noisy; noisy also makes every library "peaky" (power 1.6, variance ratio 2.5: the strongest setting whose
@@ -112,6 +111,7 @@ preset_description_extras <- function(name, end_bias, codon_dwell) {
   paste0(if (length(parts)) paste0(", ", paste(parts, collapse = ", ")), ".")
 }
 
+# Merge end-bias fields into the fragment geometry of a realistic_rfp_settings() list.
 with_end_bias <- function(settings, end_bias_fields) {
   if (length(end_bias_fields)) {
     settings$fragment_geometry <- utils::modifyList(settings$fragment_geometry, end_bias_fields)
