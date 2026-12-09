@@ -54,7 +54,8 @@ spread_offset_geometry <- function(distribution, floor = 0.6, short_share = 0.12
 # stay), 8% extra short reads (real human median of reads < 25 nt: 6%).
 noisy_geometry_widen <- function() list(offset_jitter = 0.2, short_share = 0.08, short_lengths = 20:24)
 
-# Fragment geometry of the noisy preset: the bank geometry (one real library per simulated study, as "realistic")
+# Fragment geometry of the noisy preset: the bank geometry (one real study per simulated study, each simulated
+# library one library of that study, as "realistic")
 # widened per library, no frame bias; or the former legacy spread (opt-in).
 noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "legacy_SRR12651187")) {
   noisy_geometry <- match.arg(noisy_geometry)
@@ -126,8 +127,8 @@ with_end_bias <- function(settings, end_bias_fields) {
 #' (\code{codon_bias_preset("human_v2")}, \code{realistic_rfp_settings()}, \code{utr3_preset("human")}, B1 region
 #' shares). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
 #' ultraperiodic human libraries with ~90\% frame 0), little codon-level noise, low gene dispersion, few UTR reads,
-#' no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of one real
-#' library per simulated study from the geometry bank, as in "realistic", widened by +-1 nt offset jitter and an
+#' no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of the geometry
+#' bank, one real study per simulated study and one of its libraries per simulated library, as in "realistic", widened by +-1 nt offset jitter and an
 #' extra 20-24 nt short-read tail, no frame bias; \code{noisy_geometry = "legacy_SRR12651187"} restores the
 #' former flat spread of the single-library SRR12651187 table), strong codon-level noise (doubled residual field, footprint GC bias, zero mask), high gene
 #' dispersion, UTR background (contamination-like reads outside the CDS), spikes, multimapping and PCR duplicates,
@@ -138,7 +139,7 @@ with_end_bias <- function(settings, end_bias_fields) {
 #'  opt-in hierarchical study / library profile and gene-level frame variation layers; see
 #'  \code{\link{study_profile_options}} and \code{docs/PRESETS.md}).
 #' @param noisy_geometry read geometry of the "noisy" preset (ignored by the other presets): "bank" (default; one
-#'  geometry bank library per simulated study, widened with \code{noisy_geometry_widen()}: 20\% of every offset's
+#'  geometry bank study per simulated study and one of its libraries per simulated library, widened with \code{noisy_geometry_widen()}: 20\% of every offset's
 #'  reads moved to each neighbouring offset (+-1 nt) and 8\% extra 20-24 nt reads at the library's most likely
 #'  offset) or "legacy_SRR12651187" (the geometry "noisy" used before 2026-12-02: the single-library SRR12651187
 #'  table with offsets +-1 nt, off-peak offsets lifted to 0.6 x the best and 12\% 20-24 nt reads at offsets 8-12;
@@ -263,8 +264,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                             paste("(frame_spread: read geometry and frame-0 share of one of 909 real human libraries per",
                                   "simulated library, from the wide geometry bank; frame-keeping RNase kernel),")
                           } else {
-                            paste("(read geometry of one of 497 real human libraries per simulated library, from the",
-                                  "geometry bank; frame bias of SRR12651187),")
+                            paste("(read geometry from the geometry bank of 497 real human libraries: one real study per simulated",
+                                  "study, one of its libraries per simulated library; frame bias of SRR12651187),")
                           },
                           paste0("utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
                                  preset_description_extras("realistic", end_bias, codon_dwell))),
@@ -280,8 +281,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                                                                 contaminant_fraction = 0.03)))),
     noisy = list(
       description = paste(if (noisy_geometry == "bank") {
-                            paste("Harder than real data: read geometry of one real library per simulated study (geometry",
-                                  "bank) with +-1 nt offset jitter, an extra 20-24 nt short-read tail and a wide RNase kernel",
+                            paste("Harder than real data: read geometry of one real study per simulated study, one of its libraries",
+                                  "per simulated library (geometry bank) with +-1 nt offset jitter, an extra 20-24 nt short-read tail and a wide RNase kernel",
                                   "(low periodicity),")
                           } else {
                             paste("Harder than real data: flat P-site offset spread of the legacy SRR12651187 geometry,",
@@ -290,7 +291,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "doubled residual field with footprint GC bias and a 30% zero mask,",
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
-                          paste0("up to 3 uORFs per leader", preset_description_extras("noisy", end_bias, codon_dwell))),
+                          paste0("uORF counts per leader from a flatter human distribution (up to 5)", preset_description_extras("noisy", end_bias, codon_dwell))),
       options = c(list(coverageSim.codon_bias = codon_bias_preset("noisy"),
                        coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
                   preset_codon_dwell("noisy", codon_dwell)),
