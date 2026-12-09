@@ -229,8 +229,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                             paste("(read geometry of one of 497 real human libraries per simulated library, from the",
                                   "geometry bank; frame bias of SRR12651187),")
                           },
-                          "utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
-                          if (isTRUE(end_bias)) "read-end biases of circularization libraries digested with RNase I." else "."),
+                          paste0("utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
+                                 if (isTRUE(end_bias)) ", read-end biases of circularization libraries digested with RNase I." else ".")),
       options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
@@ -252,10 +252,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "doubled residual field with footprint GC bias and a 30% zero mask,",
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
-                          "up to 3 uORFs per leader",
-                          if (isTRUE(end_bias)) {
-                            "read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T."
-                          } else "."),
+                          paste0("up to 3 uORFs per leader",
+                                 if (isTRUE(end_bias)) {
+                                   ", read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T."
+                                 } else ".")),
       options = list(coverageSim.codon_bias = codon_bias_preset("noisy"),
                      coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs()^0.7, on_infeasible = "warning"),

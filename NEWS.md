@@ -1,5 +1,13 @@
 # coverageSim (development version)
 
+* Read-end biases are on in the presets (Carina, 2026-12-09): `simulation_preset(end_bias = TRUE)` (default) adds
+  `method_end_bias("circularization", nuclease = "RNase I")` to "realistic" and "realistic_heterogeneous_multistudy",
+  and the same at 1.5x strength with the non-templated 5' T (`added_base`) to "noisy"; "clean" has none.
+  `end_bias = FALSE` reproduces the former presets. Preset outputs with a fixed seed change accordingly.
+  The non-templated 5' base now works together with multimapping artefacts (was an error): secondary partners have
+  the same read length and SEQ carries the molecule's own read. End-bias simulations are much faster (~1.5x the
+  runtime without end bias instead of 9-19x): candidates cut only the end k-mers, not the whole fragment; same reads.
+
 * `uoorf_cds_factor` now also scales the reinitiation after the CDS: the CDS initiation and the amount of
   ribosomes that reinitiate after it (`reinit_after_cds`, relevant for dORFs) both use the repressed value (still
   skipped for `scan_coupling = 0`). The scanning flux handed on to later starts is unchanged (the ribosomes the factor
