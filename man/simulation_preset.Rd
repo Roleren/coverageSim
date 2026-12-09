@@ -10,7 +10,8 @@ simulation_preset(
   frame_spread = FALSE,
   clean_model = c("ultraperiodic", "legacy"),
   end_bias = TRUE,
-  codon_dwell = TRUE
+  codon_dwell = TRUE,
+  uorf_counts = c("preset", "realistic")
 )
 }
 \arguments{
@@ -44,6 +45,10 @@ strength with the non-templated 5' base); "clean" has none. FALSE reproduces the
 (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
 2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.}
+
+\item{uorf_counts}{"preset" (default): each preset's own uORF counts per gene (clean: cap 1; realistic: human
+distribution, cap 5; noisy: flatter, human^0.7). "realistic": every preset uses the realistic genome, so presets
+differ only in measurement noise and artefacts, not in uORF biology (for benchmarks comparing presets).}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to

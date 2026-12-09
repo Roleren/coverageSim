@@ -159,6 +159,9 @@ with_end_bias <- function(settings, end_bias_fields) {
 #'  (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 #'  "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
 #'  2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.
+#' @param uorf_counts "preset" (default): each preset's own uORF counts per gene (clean: cap 1; realistic: human
+#'  distribution, cap 5; noisy: flatter, human^0.7). "realistic": every preset uses the realistic genome, so presets
+#'  differ only in measurement noise and artefacts, not in uORF biology (for benchmarks comparing presets).
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
 #'  \code{count_tables} (\code{simCountTables()}), \code{regions} (\code{simCountTablesRegions()}) and
@@ -178,7 +181,7 @@ with_end_bias <- function(settings, end_bias_fields) {
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
                               noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE,
                               clean_model = c("ultraperiodic", "legacy"), end_bias = TRUE,
-                              codon_dwell = TRUE) {
+                              codon_dwell = TRUE, uorf_counts = c("preset", "realistic")) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -187,6 +190,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   name <- match.arg(name)
   noisy_geometry <- match.arg(noisy_geometry)
   clean_model <- match.arg(clean_model)
+  uorf_counts <- match.arg(uorf_counts)
   if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
     stop("frame_spread must be TRUE or FALSE")
   }
@@ -195,6 +199,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
     stop("codon_dwell must be TRUE or FALSE")
   }
   if (name == "realistic_heterogeneous_multistudy") {
+    # (the multistudy sketch uses the realistic genome either way, so uorf_counts changes nothing here)
     return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias, codon_dwell = codon_dwell))
   }
   real <- realistic_rfp_settings()
@@ -303,6 +308,13 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                                                  contaminant_fraction = 0.06,
                                                  spike_sites = 4L, spike_library_fraction = 0.34,
                                                  spike_multiplicity = c(300, 3000)))))
+  # uorf_counts = "realistic" (2026-12-09): the uORF count per gene is biology, not a difficulty level; clean (cap 1)
+  # and noisy (human^0.7) change it, so a caller that differs between presets cannot be traced to noise alone. With
+  # "realistic" every preset simulates the realistic genome (human uORF counts, cap 5).
+  if (uorf_counts == "realistic") {
+    p$genome <- list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(),
+                     on_infeasible = "warning")
+  }
   structure(c(list(name = name), p), class = "simulation_preset")
 }
 
