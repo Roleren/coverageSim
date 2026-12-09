@@ -8,7 +8,9 @@ simulation_preset(
   name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
   noisy_geometry = c("bank", "legacy_SRR12651187"),
   frame_spread = FALSE,
-  clean_model = c("ultraperiodic", "legacy")
+  clean_model = c("ultraperiodic", "legacy"),
+  end_bias = TRUE,
+  codon_dwell = TRUE
 )
 }
 \arguments{
@@ -33,6 +35,15 @@ geometry of the human ultraperiodic track, \code{ultraperiodic_rfp_geometry()}, 
 kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength; weak 3'UTR layer, plateau_prob
 half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
 \code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.}
+
+\item{end_bias}{logical (default TRUE since 2026-12-04): read-end sequence biases (\code{method_end_bias()}) in
+"realistic", "realistic_heterogeneous_multistudy" (circularization + RNase I) and "noisy" (the same at 1.5x
+strength with the non-templated 5' base); "clean" has none. FALSE reproduces the presets before 2026-12-04.}
+
+\item{codon_dwell}{logical (default TRUE since 2026-12-09): the codon dwell model
+(\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
+"realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
+2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to

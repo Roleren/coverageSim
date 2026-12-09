@@ -45,6 +45,8 @@
 #' @param tissue_deltas named list of extra tissue-group deltas (data.frames: offset, codon, delta).
 #' @param peaky_power numeric > 0, power on the codon weights of peaky libraries.
 #' @param peaky_var_ratio numeric >= 1, extra-Poisson variance ratio of peaky libraries.
+#' @param peaky_default logical, the peaky flag of libraries without a \code{colData(count_table)$peaky} value
+#'  (default FALSE; the "noisy" preset sets TRUE so every library is peaky without editing the count table).
 #' @param seed integer seed of the study and library draws.
 #' @return a list of options (with the solved \code{study_scale} and \code{library_scale})
 #' @examples
@@ -55,16 +57,18 @@
 #' @export
 codon_dwell_options <- function(global = "none", global_offsets = -10:5, study_dwell = FALSE, between_r = 0.37,
                                 within_r = 0.88, study_scale = NULL, library_scale = NULL, tissue_deltas = NULL,
-                                peaky_power = 1, peaky_var_ratio = 1, seed = 1L) {
+                                peaky_power = 1, peaky_var_ratio = 1, peaky_default = FALSE, seed = 1L) {
   def <- list(global = global, global_offsets = global_offsets, study_dwell = study_dwell, between_r = between_r,
               within_r = within_r, study_scale = study_scale, library_scale = library_scale,
-              tissue_deltas = tissue_deltas, peaky_power = peaky_power, peaky_var_ratio = peaky_var_ratio, seed = seed)
+              tissue_deltas = tissue_deltas, peaky_power = peaky_power, peaky_var_ratio = peaky_var_ratio,
+              peaky_default = peaky_default, seed = seed)
   set <- getOption("coverageSim.codon_dwell", list())
   bad <- setdiff(names(set), names(def)); if (length(bad)) stop("unknown coverageSim.codon_dwell fields: ", toString(bad))
   def[names(set)] <- set
   stopifnot(def$global %in% c("none", "h1", "atlas"), all(def$global_offsets %in% -10:5),
             is.logical(def$study_dwell), def$between_r > 0, def$within_r > def$between_r, def$within_r <= 1,
-            def$peaky_power > 0, def$peaky_var_ratio >= 1, is.null(def$tissue_deltas) || is.list(def$tissue_deltas))
+            def$peaky_power > 0, def$peaky_var_ratio >= 1, is.null(def$tissue_deltas) || is.list(def$tissue_deltas),
+            is.logical(def$peaky_default), length(def$peaky_default) == 1L, !is.na(def$peaky_default))
   if (is.null(def$study_scale) || is.null(def$library_scale)) {
     tab <- codon_dwell_table()
     ref <- if (def$global == "h1") tab$h1_beta else tab$atlas_consensus
@@ -128,7 +132,7 @@ name_seed <- function(x) {
 
 # Is any dwell layer active for these libraries?
 codon_dwell_active <- function(opts, coldata) {
-  opts$global != "none" || isTRUE(opts$study_dwell) ||
+  opts$global != "none" || isTRUE(opts$study_dwell) || isTRUE(opts$peaky_default) ||
     (!is.null(coldata$tissue_group) && any(!is.na(coldata$tissue_group))) ||
     (!is.null(coldata$peaky) && any(coldata$peaky %in% TRUE))
 }
@@ -197,7 +201,9 @@ codon_dwell_run_setup <- function(coldata, libnames) {
   if (!codon_dwell_active(opts, coldata)) return(NULL)
   study <- if (!is.null(coldata$study)) as.character(coldata$study) else rep("study1", length(libnames))
   tissue <- if (!is.null(coldata$tissue_group)) as.character(coldata$tissue_group) else rep(NA_character_, length(libnames))
-  peaky <- if (!is.null(coldata$peaky)) coldata$peaky %in% TRUE else rep(FALSE, length(libnames))
+  peaky <- if (!is.null(coldata$peaky)) {
+    ifelse(is.na(coldata$peaky), isTRUE(opts$peaky_default), coldata$peaky %in% TRUE)
+  } else rep(isTRUE(opts$peaky_default), length(libnames))
   profiles <- lapply(seq_along(libnames), function(s) library_dwell_profile(study[s], libnames[s], tissue[s], opts))
   names(profiles) <- libnames
   list(opts = opts, study = stats::setNames(study, libnames), tissue_group = stats::setNames(tissue, libnames),

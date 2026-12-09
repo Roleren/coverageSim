@@ -88,6 +88,30 @@ preset_end_bias <- function(name, end_bias = TRUE) {
 }
 
 # Merge end-bias fields into the fragment geometry of a realistic_rfp_settings() list.
+# Codon dwell model of the presets (2026-12-09, Carina / problem list point 2): the per-codon x offset dwell model
+# (codon_dwell_preset("human"): H1 context offsets, study and library deviations) in realistic, the multistudy sketch
+# and noisy; noisy also makes every library "peaky" (power 1.6, variance ratio 2.5: the strongest setting whose
+# clumping stays inside the real range 3.2-17.1; 2.0 / 3.0 gave 21). clean: none. Coverage-matched RUST at 1M P-sites:
+# realistic 0.022 -> 0.065, noisy -> 0.075 (real 0.05-0.08, noisy libraries 0.10-0.13).
+preset_codon_dwell <- function(name, codon_dwell = TRUE) {
+  if (!isTRUE(codon_dwell) || name == "clean") return(list())
+  dw <- codon_dwell_preset("human")
+  if (name == "noisy") dw <- utils::modifyList(dw, list(peaky_power = 1.6, peaky_var_ratio = 2.5, peaky_default = TRUE))
+  list(coverageSim.codon_dwell = dw)
+}
+
+# End of a preset description: the optional end-bias and codon dwell parts, comma-separated, then a full stop.
+preset_description_extras <- function(name, end_bias, codon_dwell) {
+  parts <- c(
+    if (isTRUE(end_bias)) switch(name,
+      realistic = "read-end biases of circularization libraries digested with RNase I",
+      noisy = "read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T"),
+    if (isTRUE(codon_dwell)) switch(name,
+      realistic = "codon dwell model codon_dwell_preset('human') (per codon and ribosome position, study and library deviations)",
+      noisy = "codon dwell model codon_dwell_preset('human') with every library peaky (power 1.6, variance ratio 2.5)"))
+  paste0(if (length(parts)) paste0(", ", paste(parts, collapse = ", ")), ".")
+}
+
 with_end_bias <- function(settings, end_bias_fields) {
   if (length(end_bias_fields)) {
     settings$fragment_geometry <- utils::modifyList(settings$fragment_geometry, end_bias_fields)
@@ -131,6 +155,10 @@ with_end_bias <- function(settings, end_bias_fields) {
 #' @param end_bias logical (default TRUE since 2026-12-04): read-end sequence biases (\code{method_end_bias()}) in
 #'  "realistic", "realistic_heterogeneous_multistudy" (circularization + RNase I) and "noisy" (the same at 1.5x
 #'  strength with the non-templated 5' base); "clean" has none. FALSE reproduces the presets before 2026-12-04.
+#' @param codon_dwell logical (default TRUE since 2026-12-09): the codon dwell model
+#'  (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
+#'  "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
+#'  2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
 #'  \code{count_tables} (\code{simCountTables()}), \code{regions} (\code{simCountTablesRegions()}) and
@@ -149,7 +177,8 @@ with_end_bias <- function(settings, end_bias_fields) {
 #' names(p$coverage)
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
                               noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE,
-                              clean_model = c("ultraperiodic", "legacy"), end_bias = TRUE) {
+                              clean_model = c("ultraperiodic", "legacy"), end_bias = TRUE,
+                              codon_dwell = TRUE) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -162,8 +191,11 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
     stop("frame_spread must be TRUE or FALSE")
   }
   if (!is.logical(end_bias) || length(end_bias) != 1L || is.na(end_bias)) stop("end_bias must be TRUE or FALSE")
+  if (!is.logical(codon_dwell) || length(codon_dwell) != 1L || is.na(codon_dwell)) {
+    stop("codon_dwell must be TRUE or FALSE")
+  }
   if (name == "realistic_heterogeneous_multistudy") {
-    return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias))
+    return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias, codon_dwell = codon_dwell))
   }
   real <- realistic_rfp_settings()
   # opt-in frame spread: realistic only (clean and noisy keep the original bank and their own RNase kernels)
@@ -230,8 +262,9 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                                   "geometry bank; frame bias of SRR12651187),")
                           },
                           paste0("utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
-                                 if (isTRUE(end_bias)) ", read-end biases of circularization libraries digested with RNase I." else ".")),
-      options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
+                                 preset_description_extras("realistic", end_bias, codon_dwell))),
+      options = c(list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
+                  preset_codon_dwell("realistic", codon_dwell)),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
       regions = list(region_proportion = b1, region_dmn_concentration = 1),
@@ -252,12 +285,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "doubled residual field with footprint GC bias and a 30% zero mask,",
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
-                          paste0("up to 3 uORFs per leader",
-                                 if (isTRUE(end_bias)) {
-                                   ", read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T."
-                                 } else ".")),
-      options = list(coverageSim.codon_bias = codon_bias_preset("noisy"),
-                     coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
+                          paste0("up to 3 uORFs per leader", preset_description_extras("noisy", end_bias, codon_dwell))),
+      options = c(list(coverageSim.codon_bias = codon_bias_preset("noisy"),
+                       coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
+                  preset_codon_dwell("noisy", codon_dwell)),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs()^0.7, on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 8 / x + 0.4),
       regions = list(region_proportion = regions_with(0.09, 0.75, 0.13, 0.03), region_dmn_concentration = 0.5),
@@ -333,8 +364,9 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
-realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE, end_bias = TRUE) {
-  p <- unclass(simulation_preset("realistic", frame_spread = frame_spread, end_bias = end_bias))
+realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE, end_bias = TRUE, codon_dwell = TRUE) {
+  p <- unclass(simulation_preset("realistic", frame_spread = frame_spread, end_bias = end_bias,
+                                 codon_dwell = codon_dwell))
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",

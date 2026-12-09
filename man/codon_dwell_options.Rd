@@ -15,6 +15,7 @@ codon_dwell_options(
   tissue_deltas = NULL,
   peaky_power = 1,
   peaky_var_ratio = 1,
+  peaky_default = FALSE,
   seed = 1L
 )
 }
@@ -36,6 +37,9 @@ codon_dwell_options(
 \item{peaky_power}{numeric > 0, power on the codon weights of peaky libraries.}
 
 \item{peaky_var_ratio}{numeric >= 1, extra-Poisson variance ratio of peaky libraries.}
+
+\item{peaky_default}{logical, the peaky flag of libraries without a \code{colData(count_table)$peaky} value
+(default FALSE; the "noisy" preset sets TRUE so every library is peaky without editing the count table).}
 
 \item{seed}{integer seed of the study and library draws.}
 }
