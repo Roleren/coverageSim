@@ -94,7 +94,8 @@ test_that("noisy draws read geometry from the bank per study and widens it; lega
   expect_error(normalize_fragment_geometry(utils::modifyList(g, list(geometry_bank = list(widen = list(bogus = 1))))),
                "bogus")
   # legacy opt-in reproduces the former noisy geometry exactly
-  leg <- simulation_preset("noisy", noisy_geometry = "legacy_SRR12651187")$coverage$fragment_geometry
+  # (end_bias = FALSE: the former presets had no read-end biases)
+  leg <- simulation_preset("noisy", noisy_geometry = "legacy_SRR12651187", end_bias = FALSE)$coverage$fragment_geometry
   old <- realistic_rfp_settings(geometry = "legacy_SRR12651187")$fragment_geometry
   old$distribution <- spread_offset_geometry(old$distribution)
   old$geometry_bank <- NULL

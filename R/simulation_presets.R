@@ -74,6 +74,27 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
   g
 }
 
+# Read-end biases of the presets (2026-12-04, claude-megafst decision 2026-12-03; end_bias = FALSE: none, as before).
+# RNase I everywhere (78% of the human libraries with a digestion call; other nuclease tables rest on one study
+# each). Protocol: circularization, the most common one behind the end-bias tables (9 of 18 studies; dual ligation
+# 5, template switching 2, RiboLace 2). noisy: the same at 1.5x strength plus the non-templated 5' T of
+# circularization (10% of reads), the case that breaks P-site callers. clean: none.
+preset_end_bias <- function(name, end_bias = TRUE) {
+  if (!isTRUE(end_bias) || name == "clean") return(list())
+  switch(name,
+    realistic = method_end_bias("circularization", nuclease = "RNase I", added_base = FALSE),
+    noisy = method_end_bias("circularization", nuclease = "RNase I", added_base = TRUE, strength = 1.5),
+    list())
+}
+
+# Merge end-bias fields into the fragment geometry of a realistic_rfp_settings() list.
+with_end_bias <- function(settings, end_bias_fields) {
+  if (length(end_bias_fields)) {
+    settings$fragment_geometry <- utils::modifyList(settings$fragment_geometry, end_bias_fields)
+  }
+  settings
+}
+
 #' Simulation difficulty presets: clean, realistic and noisy
 #'
 #' One parameter set per difficulty level over every simulator layer (genome, gene counts, region shares, codon
@@ -107,6 +128,9 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #'  (ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
 #'  gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
 #'  vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.
+#' @param end_bias logical (default TRUE since 2026-12-04): read-end sequence biases (\code{method_end_bias()}) in
+#'  "realistic", "realistic_heterogeneous_multistudy" (circularization + RNase I) and "noisy" (the same at 1.5x
+#'  strength with the non-templated 5' base); "clean" has none. FALSE reproduces the presets before 2026-12-04.
 #' @return a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to
 #'  set: \code{coverageSim.codon_bias}, \code{coverageSim.utr3}), \code{genome} (extra \code{simGenome()} arguments),
 #'  \code{count_tables} (\code{simCountTables()}), \code{regions} (\code{simCountTablesRegions()}) and
@@ -125,7 +149,7 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
 #' names(p$coverage)
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
                               noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE,
-                              clean_model = c("ultraperiodic", "legacy")) {
+                              clean_model = c("ultraperiodic", "legacy"), end_bias = TRUE) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -137,7 +161,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   if (!is.logical(frame_spread) || length(frame_spread) != 1L || is.na(frame_spread)) {
     stop("frame_spread must be TRUE or FALSE")
   }
-  if (name == "realistic_heterogeneous_multistudy") return(realistic_heterogeneous_multistudy_preset(frame_spread))
+  if (!is.logical(end_bias) || length(end_bias) != 1L || is.na(end_bias)) stop("end_bias must be TRUE or FALSE")
+  if (name == "realistic_heterogeneous_multistudy") {
+    return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias))
+  }
   real <- realistic_rfp_settings()
   # opt-in frame spread: realistic only (clean and noisy keep the original bank and their own RNase kernels)
   if (isTRUE(frame_spread) && name == "realistic") real <- realistic_rfp_settings(frame_spread = TRUE)
@@ -202,12 +229,14 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                             paste("(read geometry of one of 497 real human libraries per simulated library, from the",
                                   "geometry bank; frame bias of SRR12651187),")
                           },
-                          "utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads."),
+                          "utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
+                          if (isTRUE(end_bias)) "read-end biases of circularization libraries digested with RNase I." else "."),
       options = list(coverageSim.codon_bias = v2, coverageSim.utr3 = utr3_preset("human")),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
       regions = list(region_proportion = b1, region_dmn_concentration = 1),
-      coverage = c(real, list(technical_artifacts = list(multimapping_rate = 0.12, secondary_alignments = 1L,
+      coverage = c(with_end_bias(real, preset_end_bias("realistic", end_bias)),
+                   list(technical_artifacts = list(multimapping_rate = 0.12, secondary_alignments = 1L,
                                                                 duplication_rate = 0.10, duplicate_copies = 1L,
                                                                 contaminant_sources = 2L, paralog_sources = 1L,
                                                                 contaminant_fraction = 0.03)))),
@@ -223,7 +252,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "doubled residual field with footprint GC bias and a 30% zero mask,",
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
-                          "up to 3 uORFs per leader."),
+                          "up to 3 uORFs per leader",
+                          if (isTRUE(end_bias)) {
+                            "read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T."
+                          } else "."),
       options = list(coverageSim.codon_bias = codon_bias_preset("noisy"),
                      coverageSim.utr3 = utils::modifyList(utr3_preset("human"), list(plateau_prob = 0.12))),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs()^0.7, on_infeasible = "warning"),
@@ -232,7 +264,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
       coverage = list(dmn_alpha_scale = 1.5,
                       # wider RNase smear than the default kernel
                       rnase_bias = list(RFP = c(1, 3, 2, 10, 3, 2, 1), RNA = 1, CAGE = 1, PAS = 1),
-                      fragment_geometry = noisy_fragment_geometry(geo, noisy_geometry),
+                      fragment_geometry = utils::modifyList(noisy_fragment_geometry(geo, noisy_geometry),
+                                                            preset_end_bias("noisy", end_bias)),
                       technical_artifacts = list(multimapping_rate = 0.35, secondary_alignments = 2L,
                                                  duplication_rate = 0.2, duplicate_copies = 1L,
                                                  contaminant_sources = 3L, paralog_sources = 2L,
@@ -300,8 +333,8 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
-realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE) {
-  p <- unclass(simulation_preset("realistic", frame_spread = frame_spread))
+realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE, end_bias = TRUE) {
+  p <- unclass(simulation_preset("realistic", frame_spread = frame_spread, end_bias = end_bias))
   p$name <- NULL
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",
