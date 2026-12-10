@@ -48,11 +48,12 @@ capture_shifts <- function(expr) {
 }
 
 test_that("resolve_seq_bias resolves 'AUTO' by fragment_mode and site_reference, and passes everything else through", {
-  expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "a_site"), load_seq_bias(shift = "a-site"))
-  expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "p_site"), load_seq_bias(shift = "p-site"))
+  # codon level since 2026-12-10: amino-acid effect x codon-within-amino-acid deviation
+  expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "a_site"), load_seq_bias(type = "aa_codon", shift = "a-site"))
+  expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "p_site"), load_seq_bias(type = "aa_codon", shift = "p-site"))
   # Non-simulated_rpf modes keep the historical P-site table regardless of site_reference.
-  expect_equal(resolve_seq_bias("AUTO", "legacy_point", "a_site"), load_seq_bias(shift = "p-site"))
-  expect_equal(resolve_seq_bias("AUTO", "legacy_point", "p_site"), load_seq_bias(shift = "p-site"))
+  expect_equal(resolve_seq_bias("AUTO", "legacy_point", "a_site"), load_seq_bias(type = "aa_codon", shift = "p-site"))
+  expect_equal(resolve_seq_bias("AUTO", "legacy_point", "p_site"), load_seq_bias(type = "aa_codon", shift = "p-site"))
 
   # Any other value (including NULL, which disables codon bias) passes through unchanged.
   custom <- data.table::data.table(seqs = "M", alpha = 1)
@@ -194,4 +195,27 @@ test_that("simNGScoverage() tells the chain whether the table marks the start co
   expect_true(all(vapply(capture_marker(with_marks), isTRUE, logical(1))))
   expect_false(any(vapply(capture_marker(without_marks), isTRUE, logical(1))))
   expect_gt(length(capture_marker(with_marks)), 0)
+})
+
+test_that("the aa_codon table is codon level: amino-acid effect x codon-within-amino-acid deviation (2026-12-10)", {
+  for (shift in c("a-site", "p-site")) {
+    x <- load_seq_bias(type = "aa_codon", shift = shift)
+    aa <- load_seq_bias(type = "AA", shift = shift)
+    codon <- load_seq_bias(type = "codon", shift = shift)
+    expect_setequal(x$seqs, codon$seqs)
+    sense <- x[!grepl("[#%&]", seqs)]
+    expect_equal(nrow(sense[!seqs %in% c("TAA", "TAG", "TGA")]), 61L)
+    sense[, aa_seq := unname(Biostrings::GENETIC_CODE[seqs])]
+    # amino-acid level = the AA table (geometric mean of the synonymous codons)
+    gm <- sense[, .(gm = exp(mean(log(alpha)))), by = aa_seq]
+    expect_equal(gm$gm, aa$alpha[match(gm$aa_seq, aa$seqs)], tolerance = 1e-12)
+    # within an amino acid, codons differ as in the codon table
+    sense[codon, c_alpha := i.alpha, on = "seqs"]
+    sense[, `:=`(d_new = log(alpha) - mean(log(alpha)), d_cod = log(c_alpha) - mean(log(c_alpha))), by = aa_seq]
+    expect_equal(sense$d_new, sense$d_cod, tolerance = 1e-12)
+    # markers keep their AA weights
+    expect_equal(x[seqs == "###", alpha], aa[seqs == "#", alpha])
+    expect_equal(x[seqs == "&&&", alpha], aa[seqs == "&", alpha])
+  }
+  expect_equal(nrow(load_seq_bias(type = "aa_codon", bias = "all")), 670L)
 })

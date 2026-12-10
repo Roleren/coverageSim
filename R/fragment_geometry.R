@@ -19,7 +19,8 @@ normalize_fragment_geometry <- function(fragment_geometry) {
     codon_bias = list(source = "none"),
     frame_bias = list(source = "none"),
     added_base = list(base = "T", rate = 0),
-    geometry_bank = NULL
+    geometry_bank = NULL,
+    protocol_mix = NULL
   )
   if (is.null(fragment_geometry)) return(defaults)
   stopifnot(is.list(fragment_geometry))
@@ -58,6 +59,7 @@ normalize_fragment_geometry <- function(fragment_geometry) {
   }
   geometry$added_base <- normalize_added_base(geometry$added_base)
   geometry$geometry_bank <- normalize_geometry_bank(geometry$geometry_bank)
+  geometry["protocol_mix"] <- list(normalize_protocol_mix(geometry$protocol_mix))
   geometry$codon_bias <- normalize_fragment_feature_bias(
     geometry$codon_bias, "codon_bias", "codon"
   )
@@ -746,7 +748,8 @@ fragment_draw_option <- function() {
 has_active_fragment_bias <- function(geometry) {
   bias_names <- c("five_prime_bias", "three_prime_bias", "five_prime_flank_bias",
                   "three_prime_flank_bias", "codon_bias", "frame_bias")
-  any(vapply(geometry[bias_names], function(bias) {
+  # a protocol mix gives every library read-end tables (geometry_for_library())
+  !is.null(geometry$protocol_mix) || any(vapply(geometry[bias_names], function(bias) {
     !is.null(bias$table) && bias$strength > 0
   }, logical(1)))
 }

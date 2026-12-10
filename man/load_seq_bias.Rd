@@ -15,7 +15,17 @@ load_seq_bias(
 \item{type}{character, default "AA". How finely the sequence is described.
 \code{"codon"} gives one weight per triplet; \code{"AA"} pools the triplets
 that code for the same amino acid, which is steadier when a library is small
-but cannot distinguish synonymous codons.}
+but cannot distinguish synonymous codons. \code{"aa_codon"} (the table of
+\code{simNGScoverage(seq_bias = "AUTO")}) is codon level
+built as amino-acid effect + codon-within-amino-acid deviation: every codon
+gets the weight of its amino acid from the \code{"AA"} table times
+\code{exp(d)}, where \code{d} is the codon's log weight in the \code{"codon"}
+table minus the mean log weight of its synonymous codons (stop codons count
+as one amino acid "*"). So the amino-acid-level effects (e.g. the acidic D / E
+A-site effect) stay those of the \code{"AA"} table (geometric mean of the
+synonymous codons), synonymous codons differ as in the codon table, and the
+start / start + 1 / stop - 1 markers keep their \code{"AA"} weights
+(\code{"###"}, \code{"\%\%\%"}, \code{"&&&"}).}
 
 \item{shift}{character, default "p-site". Alternative: "a-site". Which site
 inside the ribosome the weights were referenced to. The P-site holds the
@@ -50,5 +60,6 @@ The tables are read from files named
 \examples{
 load_seq_bias()
 load_seq_bias(type = "codon")
+load_seq_bias(type = "aa_codon", shift = "a-site")
 load_seq_bias(bias = "all")
 }

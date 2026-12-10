@@ -82,3 +82,68 @@ method_end_bias <- function(method = c("circularization", "dual_ligation",
   attr(result, "evidence") <- evidence
   result
 }
+
+#' Protocol mix of the shipped read-end tables
+#'
+#' The share of public studies behind each library-method (chemistry) and nuclease table of
+#' \code{\link{method_end_bias}}, from the \code{studies} column of \code{inst/extdata/end_bias_method_tables.csv}.
+#' Tables measured only in other organisms are left out (default: human and mouse, which drops the yeast-only
+#' RNase A table). With the default this is circularization 0.50, dual ligation 0.28, template switching 0.11,
+#' RiboLace 0.11 and RNase I 0.79 (MNase, RNase S7, RNase T1, RNase T1 + S7 0.05 each); RNase I matches its 78\%
+#' share among human libraries with a digestion call.
+#' @param organisms character, keep tables measured in any of these organisms.
+#' @return a list with named weight vectors \code{chemistry} and \code{nuclease} (each sums to 1), for
+#'  \code{fragment_geometry$protocol_mix}.
+#' @export
+#' @examples
+#' protocol_mix_observed()
+protocol_mix_observed <- function(organisms = c("homo_sapiens", "mus_musculus")) {
+  tables <- data.table::fread(system.file("extdata", "end_bias_method_tables.csv",
+                                          package = "coverageSim", mustWork = TRUE))
+  keep <- vapply(strsplit(tables$organisms, ";", fixed = TRUE), function(o) any(o %in% organisms), logical(1))
+  shares <- function(what) {
+    s <- unique(tables[keep & table == what, .(group, studies)])
+    s <- s[, .(studies = max(studies)), by = group]
+    stats::setNames(s$studies / sum(s$studies), s$group)
+  }
+  list(chemistry = shares("chemistry"), nuclease = shares("nuclease"))
+}
+
+# Validate fragment_geometry$protocol_mix: NULL (off) or list(chemistry, nuclease, added_base, strength, seed). Each
+# study draws one chemistry and one nuclease from the named weights (NULL weights: no table of that kind), and gets
+# method_end_bias(chemistry, nuclease, added_base, strength) as its read-end biases.
+normalize_protocol_mix <- function(mix) {
+  if (is.null(mix)) return(NULL)
+  if (!is.list(mix)) stop("fragment_geometry$protocol_mix must be NULL or a list")
+  unknown <- setdiff(names(mix), c("chemistry", "nuclease", "added_base", "strength", "seed"))
+  if (length(unknown)) stop("Unknown fragment_geometry$protocol_mix field(s): ", paste(unknown, collapse = ", "))
+  m <- utils::modifyList(list(added_base = FALSE, strength = 1, seed = 1L), mix)
+  for (k in c("chemistry", "nuclease")) {
+    w <- m[[k]]
+    if (is.null(w)) next
+    if (!is.numeric(w) || is.null(names(w)) || anyNA(w) || any(w < 0) || sum(w) <= 0 || anyDuplicated(names(w))) {
+      stop("fragment_geometry$protocol_mix$", k, " must be NULL or named non-negative weights")
+    }
+  }
+  if (!is.null(m$chemistry)) {
+    bad <- setdiff(names(m$chemistry), c("circularization", "dual_ligation", "template_switching", "ribolace"))
+    if (length(bad)) stop("Unknown protocol_mix chemistry: ", paste(bad, collapse = ", "))
+  }
+  if (!is.logical(m$added_base) || length(m$added_base) != 1L || is.na(m$added_base)) {
+    stop("fragment_geometry$protocol_mix$added_base must be TRUE or FALSE")
+  }
+  if (isTRUE(m$added_base) && is.null(m$chemistry)) stop("protocol_mix added_base = TRUE needs chemistry weights")
+  m$seed <- as.integer(m$seed)
+  m
+}
+
+# The protocol of one study: one chemistry and one nuclease drawn from the mix, deterministic from the study name and
+# the mix seed (independent of library order; the session random state is untouched).
+protocol_for_study <- function(mix, study = "study1") {
+  pick <- function(w, salt) {
+    if (is.null(w)) return(NULL)
+    s <- as.integer((as.numeric(mix$seed) + 977 * salt + name_seed(study)) %% .Machine$integer.max)
+    with_seed(s, sample(names(w), 1L, prob = w))
+  }
+  list(chemistry = pick(mix$chemistry, 1), nuclease = pick(mix$nuclease, 2))
+}

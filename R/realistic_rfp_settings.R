@@ -6,7 +6,7 @@
 #'
 #' Read geometry (read-length shares and A-site offsets, \code{source = "learned"}, \code{site_reference = "a_site"}):
 #' \describe{
-#'  \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 497 public human
+#'  \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 493 public human
 #'   libraries from 266 studies (CDS reads per length after each library's own P-site shift, frame leakage as offsets
 #'   -1/+1). Every simulated library gets the geometry of one real library (\code{geometry_unit = "study"}: one real
 #'   study per simulated study, \code{colData(count_table)$study}, and one of its libraries per simulated library;
@@ -90,14 +90,18 @@ legacy_rfp_geometry <- function() {
 
 #' Multi-library read geometry bank of human Ribo-seq libraries
 #'
-#' Per-library read-length shares and A-site offsets of 497 public human Ribo-seq libraries (266 studies, at most 2
+#' Per-library read-length shares and A-site offsets of 493 public human Ribo-seq libraries (265 studies, at most 2
 #' per study) from the stored collection frame table (unique mappers, CDS reads per length 25-36 after each library's
 #' own P-site shift, >= 1e6 CDS reads, >= 6 lengths, pooled frame 0 >= 0.6). For a length with P-site shift o and
 #' frame shares f0/f1/f2 the A-site offset a = -o + 3 gets f0, a - 1 gets f1 and a + 1 gets f2. Lengths the
 #' library's shifting did not accept (weak periodicity, mostly >= 31 nt) are absent, so long reads are rarer than
 #' in whole-library length distributions. Built by \code{analysis/geometry_bank/build_geometry_bank.R}.
+#' A length whose shift is >= 2 nt from the library's modal shift is moved by whole codons to the frame-equivalent
+#' shift nearest the mode: a shift one codon off is invisible in the frame counts but would put that length's start /
+#' stop peaks 3 nt away from the other lengths.
 #' The wide bank (\code{wide = TRUE}, \code{inst/extdata/rfp_geometry_bank_human_wide.rds}) is built the same way with
-#' pooled frame 0 >= 0.4 instead of 0.6: 909 libraries from 472 studies, frame 0 0.40-0.88 (median 0.57), so it covers
+#' pooled frame 0 >= 0.4 instead of 0.6: 881 libraries from 460 studies,
+#' frame 0 0.40-0.88 (median 0.60), so it covers
 #' the real range (source libraries p10 / median / p90 0.43 / 0.58 / 0.75). Used by
 #' \code{realistic_rfp_settings(frame_spread = TRUE)}.
 #' @param wide logical, FALSE (default) the original bank (frame 0 >= 0.6), TRUE the wide bank (frame 0 >= 0.4).
@@ -225,13 +229,28 @@ geometry_bank_pick <- function(bank, library, study = "study1") {
 }
 
 # Geometry of simulated library `library` (study `study`): the bank library's distribution in place of
-# fragment_geometry$distribution; unchanged without a bank.
+# fragment_geometry$distribution; with a protocol mix, the read-end biases of the study's drawn protocol
+# (attribute "protocol"); unchanged without either.
 geometry_for_library <- function(fragment_geometry, library, study = "study1") {
-  bank <- fragment_geometry$geometry_bank
-  if (is.null(bank)) return(fragment_geometry)
+  g <- fragment_geometry
+  if (!is.null(g$protocol_mix)) {
+    mix <- g$protocol_mix
+    protocol <- protocol_for_study(mix, study)
+    ends <- method_end_bias(protocol$chemistry, nuclease = protocol$nuclease, added_base = mix$added_base,
+                            strength = mix$strength)
+    attr(ends, "evidence") <- NULL
+    # the study's tables replace any fixed end-bias fields; kinds the protocol lacks are switched off
+    for (f in c("five_prime_bias", "three_prime_bias", "five_prime_flank_bias", "three_prime_flank_bias")) {
+      g[[f]] <- if (is.null(ends[[f]])) list(source = "none") else ends[[f]]
+    }
+    if (!is.null(ends$added_base)) g$added_base <- ends$added_base
+    g["protocol_mix"] <- list(NULL)
+    attr(g, "protocol") <- protocol
+  }
+  bank <- g$geometry_bank
+  if (is.null(bank)) return(g)
   run_id <- geometry_bank_pick(bank, library, study)
   rows <- bank$table$run == run_id
-  g <- fragment_geometry
   g$distribution <- bank$table[rows, .(fragment_length, site_offset, probability)]
   if (!is.null(bank$widen)) {
     g$distribution <- widen_geometry(g$distribution, bank$widen$offset_jitter, bank$widen$short_share,

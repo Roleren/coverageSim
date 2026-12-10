@@ -12,13 +12,22 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | Genome | human lengths, uORF count per gene drawn from the human distribution, cap 1 | human lengths, uORF count per gene from the human distribution (0.59 none), cap 5 | human lengths, flatter count distribution (human^0.7), cap 5 |
 | Gene dispersion `dispMeanRel` | 1/x + 0.001 | 4/x + 0.01 | 8/x + 0.4 |
 | RFP regions leader / CDS / trailer / uORF | 0.006 / 0.98 / 0.006 / 0.008 | 0.025 / 0.938 / 0.017 / 0.02 (B1) | 0.09 / 0.75 / 0.13 / 0.03 |
-| Region DMN concentration | 50 | 1 | 0.5 |
 | Codon layer | `codon_bias_preset("clean")`: human_v2 at half strength (pause_sd 0.375, contrast sd 0.075, field variances / 2, gene sd 0.31) | `"human_v2"` | `"noisy"`: human_v2 + pause_sd 1.0, zero mask 0.3, field variances x2 (50% shared, gene sd 0.8), wider smear, footprint GC bias |
 | 3'UTR layer | human, plateau_prob 0.0225 (half) | `utr3_preset("human")` | human, plateau_prob 0.12 |
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
 | RNase kernel (RFP) | 0.05, 0, 0, **10**, 0, 0, 0.05 (frame-keeping) | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
 | Fragment geometry | human ultraperiodic track (`ultraperiodic_rfp_geometry()`: 155 libraries / 31 studies, frame 0 0.91, 28-29 nt 96%, 21 nt 3%), no frame bias | `realistic_rfp_settings()`: geometry from `rfp_geometry_bank()`, one real study per simulated study, each simulated library one library of that study | as realistic (`rfp_geometry_bank()`, one real study per simulated study, each simulated library one library of that study), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
 | Technical artefacts (BAM output) | 5% multimapped molecules, 2% PCR duplicates | 12% multimapped (1 secondary) + 3% contaminant molecules (2 rRNA + 1 paralog source), 10% PCR duplicates | 35% multimapped (2 secondaries) + 6% contaminant molecules (3 rRNA + 2 paralog sources), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
+
+Region shares are drawn multinomially per gene in every preset (`simCountTablesRegions(sampling = "MN")`).
+
+Codon layer base table: `simNGScoverage(seq_bias = "AUTO")` resolves to
+`load_seq_bias(type = "aa_codon")`, a codon-level table (61 sense codons, the stop codons and the start / start + 1 /
+stop - 1 markers): each codon's weight is its amino acid's weight from the amino-acid table times its deviation from
+the synonymous codons in the codon table (log weight minus the mean log weight of its synonymous codons). The
+amino-acid level (geometric mean of the synonymous codons, e.g. the acidic D / E A-site effect) is that of the
+amino-acid table. The codon dwell model (`codon_dwell_preset("human")`) adds its context
+offsets on top, as before.
 
 ## Start / stop codon peaks (2026-12-04)
 
@@ -116,6 +125,22 @@ it masks ~0 sites but still builds the k-mer index); add `mappability_options("t
 Not covered: RUST at the P/A sites stays flat (the study / library factors are per codon position, not per codon
 identity), and the -5 end-bias peak of real libraries is not produced by these layers. Values from claude-megafst `dmn_vs_poisson_20261130/REFLECTION.md` (study alpha 1.2-1.5 per codon,
 correlation ~5 codons, library alpha 4-10) and backclaude t64 / t69 (gene frame sd 0.06-0.15).
+
+Read-end protocol per study: each study draws its library method and nuclease from `protocol_mix_observed()` (the study counts behind the shipped
+end-bias tables, human + mouse: circularization 0.50, dual ligation 0.28, template switching 0.11, RiboLace 0.11; RNase
+I 0.79, four other nucleases 0.05 each) and gets their `method_end_bias()` tables (`fragment_geometry$protocol_mix`).
+Compared with circularization + RNase I for all (12 studies x 1 library, 300 genes, same genome, counts and seeds;
+real = pipeline terminal-base table of 240 geometry-bank libraries; claude-megafst `cs_w144_20261210/REPORT.md`):
+
+| metric (first and last read base shares) | circularization + RNase I | per-study mix | real |
+| --- | --- | --- | --- |
+| between-library sd / real sd (median of 8 bases) | 0.07 | 0.43 | 1 |
+| energy distance of the per-library vectors to real | 0.44 | 0.24 | 0 |
+| mean abs. difference of the median shares | 0.097 | 0.093 | 0 |
+| simNGScoverage time, 12 libraries | 557 s | 540 s | |
+
+The median shares are off in both (e.g. 5' A 0.44 vs 0.21 real; real reads include rRNA and trimming effects), so the
+level of the end tables is a separate question. `simulation_preset(..., protocol_mix = FALSE)`: circularization + RNase I for all.
 
 Small-scale check with the DMN analysis metrics (250 genes, human lengths, 2 studies x 2 replicates, 3.5 P-sites
 per codon, one seed; `open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md`):

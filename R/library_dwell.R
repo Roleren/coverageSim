@@ -4,7 +4,9 @@
 #' simulation unchanged. The layers multiply the codon-level weights of the codon-biased regions (CDS, uORFs) after the
 #' smoothing step of the sequence bias (where the replicate-shared pauses of \code{\link{codon_bias_options}} also act),
 #' as \code{exp(sum_k M[codon at i + k, k])} for the decoding-site codon i and offsets k = -10..+5 relative to the A site
-#' (for P-site placements the A site is i + 1). They need a codon-level \code{seq_bias} (the default "AUTO" table).
+#' (for P-site placements the A site is i + 1). They read the codon identities from the sequence, so they work with
+#' any \code{seq_bias}; the default ("AUTO", \code{load_seq_bias(type = "aa_codon")}) is codon level:
+#' the amino-acid effect of the \code{"AA"} table times each codon's deviation from its synonymous codons.
 #' Values ship in \code{inst/extdata/codon_dwell_human.csv} (built by \code{analysis/R/build_codon_dwell_human.R}).
 #'
 #' \describe{

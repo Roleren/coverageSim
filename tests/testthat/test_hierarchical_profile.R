@@ -77,21 +77,27 @@ test_that("all new layers are off by default and validate their settings", {
   expect_equal(v3$options$coverageSim.study_profile$alpha, 1.3)
   expect_equal(v3$options$coverageSim.frame_variation$sd, 0.15)
   expect_null(v3$options$coverageSim.mappability)  # review 2026-12-02: no genome mask in the preset
-  expect_equal(v3$coverage, simulation_preset("realistic")$coverage)
+  # since 2026-12-10 the multistudy preset draws the read-end protocol per study (protocol_mix); without it, the
+  # coverage layer is that of realistic
+  expect_equal(simulation_preset("realistic_heterogeneous_multistudy", protocol_mix = FALSE)$coverage,
+               simulation_preset("realistic")$coverage)
+  expect_equal(v3$coverage$fragment_geometry$protocol_mix, protocol_mix_observed())
   expect_warning(old <- simulation_preset("realistic_v3"), "deprecated")
   expect_equal(old$name, "realistic_heterogeneous_multistudy")
 })
 
 test_that("with all layers off the simulation is identical to origin/master (9a60d19)", {
-  # reference md5 of the reads of hierprofile_fingerprint() computed on origin/master 9a60d19
+  # reference md5 of the reads of hierprofile_fingerprint() computed on origin/master 9a60d19, with the amino-acid
+  # seq_bias table that "AUTO" resolved to until 2026-12-10 (since then the codon-level "aa_codon" table)
   ref <- "1ccc5fccba6a1e5c5d83c101b970bf38"
+  aa <- load_seq_bias(shift = "a-site")
   withr::local_options(coverageSim.study_profile = NULL, coverageSim.frame_variation = NULL,
                        coverageSim.mappability = NULL)
-  expect_equal(hierprofile_fingerprint(), ref)
+  expect_equal(hierprofile_fingerprint(seq_bias = aa), ref)
   withr::local_options(coverageSim.study_profile = study_profile_options("none"),
                        coverageSim.frame_variation = frame_variation_options(sd = 0),
                        coverageSim.mappability = mappability_options("none"))
-  expect_equal(hierprofile_fingerprint(), ref)
+  expect_equal(hierprofile_fingerprint(seq_bias = aa), ref)
 })
 
 test_that("profile factors have mean 1, CV^2 = 1 / alpha and the configured correlation length", {

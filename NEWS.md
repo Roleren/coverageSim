@@ -1,5 +1,35 @@
 # coverageSim (development version)
 
+* `realistic_heterogeneous_multistudy`: read-end protocol per study (2026-12-10, Håkon w144). Each study
+  (`colData(count_table)$study`) draws its library method and nuclease from the mix behind the shipped end-bias
+  tables (new `protocol_mix_observed()`: circularization 0.50, dual ligation 0.28, template switching 0.11, RiboLace
+  0.11; RNase I 0.79, MNase / RNase S7 / T1 / T1 + S7 0.05 each, from the tables' study counts, human and mouse) via the
+  new `fragment_geometry$protocol_mix`, instead of circularization + RNase I for every study; the drawn protocol is
+  recorded in `<sample>_geometry_source.tsv`. Check (12 studies x 1 library, 300 genes, same seeds): between-library
+  sd of the first / last read base 0.07 -> 0.43 x the real sd (240 bank libraries), energy distance to the real
+  libraries 0.44 -> 0.24, median shares unchanged (both ~0.09 off), runtime unchanged (557 vs 540 s).
+  `simulation_preset(protocol_mix = FALSE)` restores the former preset; "realistic" is unchanged.
+
+* Geometry banks rebuilt (2026-12-10, Håkon w144): `rfp_geometry_bank()` and `rfp_geometry_bank(wide = TRUE)` keep
+  those of their libraries that still pass the filters (493 of 497; wide 881 of 909), with their current P-site shifts, and a length whose shift is >= 2 nt from the
+  library's modal shift is moved by whole codons to the frame-equivalent shift nearest the mode. A shift one codon off
+  is invisible in the frame counts but puts that length's start / stop peaks 3 nt from the other lengths: the realistic
+  preset's library (bank library SRR24474729) had 31 nt reads at shift -14 next to -11 for 25-30 nt (now -13 / -12),
+  the 3 nt jump of 31 nt reads in the overview deck's start / stop heatmaps. 3,318 of 53,530 library x length shifts
+  were moved; library x length modal offsets >= 2 nt from their library's modal offset fell from 281 of 4,136 to 35 of 4,129. Outputs of every preset
+  that uses the bank (realistic, multistudy, noisy) change with a fixed seed.
+
+* Codon-level default codon table (2026-12-10, Håkon w144): `seq_bias = "AUTO"` now resolves to
+  `load_seq_bias(type = "aa_codon")`: amino-acid effect x codon-within-amino-acid deviation (each codon's weight is
+  its amino acid's weight from the "AA" table times exp(its log weight in the "codon" table minus the mean log weight
+  of its synonymous codons); markers keep their "AA" weights). The amino-acid level is exactly the former default;
+  synonymous codons now differ. Outputs with the default `seq_bias` change; `seq_bias = load_seq_bias(shift = ...)`
+  reproduces the former amino-acid table.
+
+* Presets: the `region_dmn_concentration` entries were removed (no effect: it only acts with `sampling = "DMN"` in
+  `simCountTablesRegions()`, which no preset sets; output identical). The argument of `simCountTablesRegions()` is
+  unchanged.
+
 * Codon dwell model on in the presets (Carina, 2026-12-09): `simulation_preset(codon_dwell = TRUE)` (default) sets
   `options(coverageSim.codon_dwell = codon_dwell_preset("human"))` in "realistic" and
   "realistic_heterogeneous_multistudy"; "noisy" the same with every library peaky (power 1.6, variance ratio 2.5,

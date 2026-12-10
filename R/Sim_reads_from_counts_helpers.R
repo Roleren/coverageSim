@@ -346,7 +346,8 @@ resolve_seq_bias <- function(seq_bias, fragment_mode, site_reference) {
   # site_reference only governs simulated_rpf's physical fragment placement;
   # every other fragment_mode keeps the historical P-site table.
   shift <- if (fragment_mode == "simulated_rpf") site_reference else "p_site"
-  load_seq_bias(shift = gsub("_", "-", shift, fixed = TRUE))
+  # codon level (amino-acid effect + codon-within-amino-acid deviation, 2026-12-10; before: the "AA" table)
+  load_seq_bias(type = "aa_codon", shift = gsub("_", "-", shift, fixed = TRUE))
 }
 
 scale_dmn_alpha <- function(alpha_rows, scale) {
@@ -991,7 +992,17 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
 #' @param type character, default "AA". How finely the sequence is described.
 #' \code{"codon"} gives one weight per triplet; \code{"AA"} pools the triplets
 #' that code for the same amino acid, which is steadier when a library is small
-#' but cannot distinguish synonymous codons.
+#' but cannot distinguish synonymous codons. \code{"aa_codon"} (the table of
+#' \code{simNGScoverage(seq_bias = "AUTO")}) is codon level
+#' built as amino-acid effect + codon-within-amino-acid deviation: every codon
+#' gets the weight of its amino acid from the \code{"AA"} table times
+#' \code{exp(d)}, where \code{d} is the codon's log weight in the \code{"codon"}
+#' table minus the mean log weight of its synonymous codons (stop codons count
+#' as one amino acid "*"). So the amino-acid-level effects (e.g. the acidic D / E
+#' A-site effect) stay those of the \code{"AA"} table (geometric mean of the
+#' synonymous codons), synonymous codons differ as in the codon table, and the
+#' start / start + 1 / stop - 1 markers keep their \code{"AA"} weights
+#' (\code{"###"}, \code{"\%\%\%"}, \code{"&&&"}).
 #' @param shift character, default "p-site". Alternative: "a-site". Which site
 #' inside the ribosome the weights were referenced to. The P-site holds the
 #' growing peptide chain and the A-site receives the incoming tRNA; they sit one
@@ -1011,6 +1022,7 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
 #' @examples
 #' load_seq_bias()
 #' load_seq_bias(type = "codon")
+#' load_seq_bias(type = "aa_codon", shift = "a-site")
 #' load_seq_bias(bias = "all")
 # The three aliases name the feature each library shows most strongly: R2 a
 # pronounced start-codon peak, R1 a pronounced stop-codon one, R10 the least
@@ -1020,26 +1032,47 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
 load_seq_bias <- function(type = "AA", shift = "p-site",
                           dir = system.file(package = "coverageSim", "extdata"),
                           bias = "median") {
-  stopifnot(type %in% c("AA", "codon"))
+  stopifnot(type %in% c("AA", "codon", "aa_codon"))
   stopifnot(shift %in% c("p-site", "a-site"))
   if (!is.character(bias) || length(bias) != 1L || is.na(bias) || !nzchar(bias)) {
     stop("bias must be one profile name, alias, or 'all'", call. = FALSE)
   }
   shift <- gsub("-", "_", shift)
-  file <- paste0(type, "_bias_", shift, "_estimates_human.csv")
-  dt <- fread(file.path(dir, file))
-  if (bias == "all") return(dt)
-  if (bias == "median") return(median_sequence_profile(dt))
-  aliases <- c(start_codon = "R2", stop_codon = "R1", similar = "R10")
-  profile <- if (bias %in% names(aliases)) unname(aliases[[bias]]) else bias
-  if (!profile %in% dt$variable) {
-    stop(
-      "Unknown bias profile: ", bias, ". Choose one of: ",
-      paste(c("median", names(aliases), unique(dt$variable), "all"), collapse = ", "),
-      call. = FALSE
-    )
+  read_table <- function(type) fread(file.path(dir, paste0(type, "_bias_", shift, "_estimates_human.csv")))
+  select_profile <- function(dt) {
+    if (bias == "all") return(dt)
+    if (bias == "median") return(median_sequence_profile(dt))
+    aliases <- c(start_codon = "R2", stop_codon = "R1", similar = "R10")
+    profile <- if (bias %in% names(aliases)) unname(aliases[[bias]]) else bias
+    if (!profile %in% dt$variable) {
+      stop(
+        "Unknown bias profile: ", bias, ". Choose one of: ",
+        paste(c("median", names(aliases), unique(dt$variable), "all"), collapse = ", "),
+        call. = FALSE
+      )
+    }
+    dt[variable == profile, ]
   }
-  dt[variable == profile, ]
+  # aa_codon: the chosen profile (or median) of each table first, then composed, so the amino-acid level is exactly
+  # that of the "AA" table
+  if (type == "aa_codon") return(aa_codon_profiles(select_profile(read_table("AA")), select_profile(read_table("codon"))))
+  select_profile(read_table(type))
+}
+
+# Codon-level weights = amino-acid weight x codon-within-amino-acid deviation, per profile (R1..R10), from an AA and
+# a codon table in load_seq_bias() format (load_seq_bias(type = "aa_codon")). Sense and stop codons: alpha_AA(aa) *
+# exp(log alpha_codon - mean over the synonymous codons of log alpha_codon); markers ###, %%%, &&& take the AA table's
+# #, %, & weights. One row per codon of the codon table (64 codons + 3 markers).
+aa_codon_profiles <- function(aa, codon) {
+  aa <- data.table::as.data.table(aa); codon <- data.table::copy(data.table::as.data.table(codon))
+  markers <- c("###" = "#", "%%%" = "%", "&&&" = "&")
+  code <- Biostrings::GENETIC_CODE
+  codon[, aa_seq := ifelse(seqs %in% names(markers), markers[seqs], unname(code[seqs]))]
+  if (anyNA(codon$aa_seq)) stop("codon table has motifs that are neither codons nor markers", call. = FALSE)
+  codon[, dev := ifelse(seqs %in% names(markers), 0, log(alpha) - mean(log(alpha))), by = .(variable, aa_seq)]
+  codon[aa, aa_alpha := i.alpha, on = c("variable", aa_seq = "seqs")]
+  if (anyNA(codon$aa_alpha)) stop("AA table lacks amino acids or profiles of the codon table", call. = FALSE)
+  codon[, .(variable, seqs, alpha = aa_alpha * exp(dev))]
 }
 
 # Combine the ten measured libraries into one representative weight table.

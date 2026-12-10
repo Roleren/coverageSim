@@ -160,6 +160,11 @@ with_end_bias <- function(settings, end_bias_fields) {
 #'  (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 #'  "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
 #'  2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.
+#' @param protocol_mix logical (default TRUE), "realistic_heterogeneous_multistudy" only (with
+#'  \code{end_bias = TRUE}): each study (\code{colData(count_table)$study}) draws its library method and nuclease from
+#'  the mix behind the shipped end-bias tables (\code{\link{protocol_mix_observed}()}: circularization 0.50, dual
+#'  ligation 0.28, template switching 0.11, RiboLace 0.11; RNase I 0.79) and gets their read-end tables
+#'  (\code{fragment_geometry$protocol_mix}). FALSE: circularization + RNase I for every study.
 #' @param uorf_counts "preset" (default): each preset's own uORF counts per gene (clean: cap 1; realistic: human
 #'  distribution, cap 5; noisy: flatter, human^0.7). "realistic": every preset uses the realistic genome, so presets
 #'  differ only in measurement noise and artefacts, not in uORF biology (for benchmarks comparing presets).
@@ -182,7 +187,7 @@ with_end_bias <- function(settings, end_bias_fields) {
 simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic_heterogeneous_multistudy"),
                               noisy_geometry = c("bank", "legacy_SRR12651187"), frame_spread = FALSE,
                               clean_model = c("ultraperiodic", "legacy"), end_bias = TRUE,
-                              codon_dwell = TRUE, uorf_counts = c("preset", "realistic")) {
+                              codon_dwell = TRUE, uorf_counts = c("preset", "realistic"), protocol_mix = TRUE) {
   if (length(name) == 1L && identical(name, "realistic_v3")) {
     .Deprecated(msg = paste("simulation_preset('realistic_v3') is deprecated; use",
                             "simulation_preset('realistic_heterogeneous_multistudy')."))
@@ -199,9 +204,13 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   if (!is.logical(codon_dwell) || length(codon_dwell) != 1L || is.na(codon_dwell)) {
     stop("codon_dwell must be TRUE or FALSE")
   }
+  if (!is.logical(protocol_mix) || length(protocol_mix) != 1L || is.na(protocol_mix)) {
+    stop("protocol_mix must be TRUE or FALSE")
+  }
   if (name == "realistic_heterogeneous_multistudy") {
     # (the multistudy sketch uses the realistic genome either way, so uorf_counts changes nothing here)
-    return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias, codon_dwell = codon_dwell))
+    return(realistic_heterogeneous_multistudy_preset(frame_spread, end_bias = end_bias, codon_dwell = codon_dwell,
+                                                     protocol_mix = protocol_mix))
   }
   real <- realistic_rfp_settings()
   # opt-in frame spread: realistic only (clean and noisy keep the original bank and their own RNase kernels)
@@ -237,7 +246,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                                                           list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
       genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
-      regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008), region_dmn_concentration = 50),
+      regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008)),
       coverage = list(dmn_alpha_scale = 30,
                       # the clean kernel without its +-1 / +-2 nt weights: the ultraperiodic geometry already carries
                       # the track's measured frame leakage (as frame_spread does for realistic)
@@ -252,7 +261,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                      coverageSim.utr3 = list()),
       genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
-      regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008), region_dmn_concentration = 50),
+      regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008)),
       coverage = list(dmn_alpha_scale = 30,
                       # RNase kernel with little smear (default c(0.5, 2, 1, 10, 2, 1, 0.5) puts 41% off the site)
                       rnase_bias = list(RFP = c(0.05, 0.4, 0.05, 10, 0.4, 0.05, 0.05), RNA = 1, CAGE = 1, PAS = 1),
@@ -261,10 +270,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
     realistic = list(
       description = paste("Calibrated human setting: codon_bias_preset('human_v2'), realistic_rfp_settings()",
                           if (isTRUE(frame_spread)) {
-                            paste("(frame_spread: read geometry and frame-0 share of one of 909 real human libraries per",
+                            paste("(frame_spread: read geometry and frame-0 share of one of 881 real human libraries per",
                                   "simulated library, from the wide geometry bank; frame-keeping RNase kernel),")
                           } else {
-                            paste("(read geometry from the geometry bank of 497 real human libraries: one real study per simulated",
+                            paste("(read geometry from the geometry bank of 493 real human libraries: one real study per simulated",
                                   "study, one of its libraries per simulated library; frame bias of SRR12651187),")
                           },
                           paste0("utr3_preset('human'), B1 region shares (median of 757 human libraries), 15% multimapped reads",
@@ -273,7 +282,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                   preset_codon_dwell("realistic", codon_dwell)),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 4 / x + 0.01),
-      regions = list(region_proportion = b1, region_dmn_concentration = 1),
+      regions = list(region_proportion = b1),
       coverage = c(with_end_bias(real, preset_end_bias("realistic", end_bias)),
                    list(technical_artifacts = list(multimapping_rate = 0.12, secondary_alignments = 1L,
                                                                 duplication_rate = 0.10, duplicate_copies = 1L,
@@ -297,7 +306,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                   preset_codon_dwell("noisy", codon_dwell)),
       genome = list(length_model = "human", max_uorfs = 5, uorf_count_probs = human_uorf_count_probs()^0.7, on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 8 / x + 0.4),
-      regions = list(region_proportion = regions_with(0.09, 0.75, 0.13, 0.03), region_dmn_concentration = 0.5),
+      regions = list(region_proportion = regions_with(0.09, 0.75, 0.13, 0.03)),
       coverage = list(dmn_alpha_scale = 1.5,
                       # wider RNase smear than the default kernel
                       rnase_bias = list(RFP = c(1, 3, 2, 10, 3, 2, 1), RNA = 1, CAGE = 1, PAS = 1),
@@ -377,13 +386,26 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
 # claude-megafst dmn_vs_poisson_20261130/REFLECTION.md (study alpha 1.3 per codon, correlation length ~5 codons,
 # library alpha 5-8 per codon) and the gene-level frame sd of backclaude t64 / t69 (0.06-0.15). Validation at small
 # scale: open_workspace/claude-megafst/hierprofile_20261130/VALIDATION.md.
-realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE, end_bias = TRUE, codon_dwell = TRUE) {
+realistic_heterogeneous_multistudy_preset <- function(frame_spread = FALSE, end_bias = TRUE, codon_dwell = TRUE,
+                                                      protocol_mix = TRUE) {
   p <- unclass(simulation_preset("realistic", frame_spread = frame_spread, end_bias = end_bias,
                                  codon_dwell = codon_dwell))
   p$name <- NULL
+  # Read-end protocol per study (2026-12-10, Håkon w144 item 1): each study draws its library method and nuclease from
+  # the mix behind the shipped end-bias tables (protocol_mix_observed()) instead of circularization + RNase I for all.
+  mixed <- isTRUE(end_bias) && isTRUE(protocol_mix)
+  if (mixed) {
+    fg <- p$coverage$fragment_geometry
+    fg[c("five_prime_bias", "three_prime_bias", "five_prime_flank_bias", "three_prime_flank_bias")] <- NULL
+    fg$protocol_mix <- protocol_mix_observed()
+    p$coverage$fragment_geometry <- fg
+  }
   p$description <- paste("Sketch, not the default: 'realistic' plus a hierarchical consensus -> study -> library",
                          "codon profile (gamma, study alpha 1.3 per codon, correlation length 5 codons; library",
-                         "alpha 8 per codon) and gene-level frame-share variation (sd 0.15; 0.08 with frame_spread). No mappability mask",
+                         paste0("alpha 8 per codon) and gene-level frame-share variation (sd 0.15; 0.08 with frame_spread)",
+                                if (mixed) paste0(", read-end biases of one library method and nuclease per study drawn",
+                                                  " from the mix behind the end-bias tables (protocol_mix_observed())"),
+                                ". No mappability mask"),
                          "(a random simulated genome is ~fully unique at 28 nt; add mappability_options('track', ...)",
                          "for a real-genome track).")
   # gene-level frame variation: sd 0.15; with frame_spread 0.08 (the low end of the real range, ~0.09 measured): the

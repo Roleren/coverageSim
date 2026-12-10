@@ -16,14 +16,18 @@ a list: \code{source} (text), \code{site_reference} ("a_site"), \code{bank} (stu
  and median frame shares per length).
 }
 \description{
-Per-library read-length shares and A-site offsets of 497 public human Ribo-seq libraries (266 studies, at most 2
+Per-library read-length shares and A-site offsets of 493 public human Ribo-seq libraries (265 studies, at most 2
 per study) from the stored collection frame table (unique mappers, CDS reads per length 25-36 after each library's
 own P-site shift, >= 1e6 CDS reads, >= 6 lengths, pooled frame 0 >= 0.6). For a length with P-site shift o and
 frame shares f0/f1/f2 the A-site offset a = -o + 3 gets f0, a - 1 gets f1 and a + 1 gets f2. Lengths the
 library's shifting did not accept (weak periodicity, mostly >= 31 nt) are absent, so long reads are rarer than
 in whole-library length distributions. Built by \code{analysis/geometry_bank/build_geometry_bank.R}.
+A length whose shift is >= 2 nt from the library's modal shift is moved by whole codons to the frame-equivalent
+shift nearest the mode: a shift one codon off is invisible in the frame counts but would put that length's start /
+stop peaks 3 nt away from the other lengths.
 The wide bank (\code{wide = TRUE}, \code{inst/extdata/rfp_geometry_bank_human_wide.rds}) is built the same way with
-pooled frame 0 >= 0.4 instead of 0.6: 909 libraries from 472 studies, frame 0 0.40-0.88 (median 0.57), so it covers
+pooled frame 0 >= 0.4 instead of 0.6: 881 libraries from 460 studies,
+frame 0 0.40-0.88 (median 0.60), so it covers
 the real range (source libraries p10 / median / p90 0.43 / 0.58 / 0.75). Used by
 \code{realistic_rfp_settings(frame_spread = TRUE)}.
 }

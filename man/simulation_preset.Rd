@@ -11,7 +11,8 @@ simulation_preset(
   clean_model = c("ultraperiodic", "legacy"),
   end_bias = TRUE,
   codon_dwell = TRUE,
-  uorf_counts = c("preset", "realistic")
+  uorf_counts = c("preset", "realistic"),
+  protocol_mix = TRUE
 )
 }
 \arguments{
@@ -49,6 +50,12 @@ strength with the non-templated 5' base); "clean" has none. FALSE reproduces the
 \item{uorf_counts}{"preset" (default): each preset's own uORF counts per gene (clean: cap 1; realistic: human
 distribution, cap 5; noisy: flatter, human^0.7). "realistic": every preset uses the realistic genome, so presets
 differ only in measurement noise and artefacts, not in uORF biology (for benchmarks comparing presets).}
+
+\item{protocol_mix}{logical (default TRUE), "realistic_heterogeneous_multistudy" only (with
+\code{end_bias = TRUE}): each study (\code{colData(count_table)$study}) draws its library method and nuclease from
+the mix behind the shipped end-bias tables (\code{\link{protocol_mix_observed}()}: circularization 0.50, dual
+ligation 0.28, template switching 0.11, RiboLace 0.11; RNase I 0.79) and gets their read-end tables
+(\code{fragment_geometry$protocol_mix}). FALSE: circularization + RNase I for every study.}
 }
 \value{
 a list of class "simulation_preset": \code{name}, \code{description}, \code{options} (session options to

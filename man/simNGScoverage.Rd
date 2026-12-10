@@ -125,8 +125,10 @@ list(RFP = "ofst", RNA = "ofst", CAGE = "ofst", PAS = "ofst"). Alternatives:
 "sam" and "bam".}
 
 \item{seq_bias}{the sequence bias used for simulation, default \code{"AUTO"}:
-resolved to \code{load_seq_bias(shift = fragment_geometry$site_reference)},
-the motif-wise median of the amino-acid alpha estimates measured from the ten
+resolved to \code{load_seq_bias(type = "aa_codon", shift = fragment_geometry$site_reference)}:
+a codon-level table,
+amino-acid effect x codon-within-amino-acid deviation, from the motif-wise medians of the
+amino-acid and codon alpha estimates measured from the ten
 bundled human Ribo-seq libraries R1--R10, shifted to match whichever ribosome
 site \code{fragment_geometry$site_reference} uses to place simulated-RPF
 fragments around each nucleotide's signal position. Only resolved this way
@@ -178,7 +180,11 @@ site_offset, and probability columns, an optional `geometry_bank`
 distributions with study and run columns, e.g. \code{rfp_geometry_bank()$bank}:
 each library then uses the distribution of one bank library, chosen from its
 name and \code{colData(count_table)$study}, recorded in
-`<sample>_geometry_source.tsv`), and `boundary_action`. The default
+`<sample>_geometry_source.tsv`), an optional `protocol_mix`
+(`list(chemistry, nuclease, added_base = FALSE, strength = 1, seed = 1)`, named weights as from
+\code{\link{protocol_mix_observed}()}: each study, \code{colData(count_table)$study}, draws one library
+method and one nuclease and gets their \code{\link{method_end_bias}()} read-end tables in place of
+the fixed end-bias fields; recorded in the same file), and `boundary_action`. The default
 `"renormalize"` keeps, near a transcript end, only the fragment lengths and
 offsets that fit inside the transcript. A position where none of the
 configured lengths and offsets fits (a ribosome too close to the end for the

@@ -48,7 +48,7 @@ Nothing changes unless you pass them: package defaults are untouched.
 \details{
 Read geometry (read-length shares and A-site offsets, \code{source = "learned"}, \code{site_reference = "a_site"}):
 \describe{
- \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 497 public human
+ \item{"bank" (default)}{the multi-library geometry bank \code{\link{rfp_geometry_bank}()}: 493 public human
   libraries from 266 studies (CDS reads per length after each library's own P-site shift, frame leakage as offsets
   -1/+1). Every simulated library gets the geometry of one real library (\code{geometry_unit = "study"}: one real
   study per simulated study, \code{colData(count_table)$study}, and one of its libraries per simulated library;
