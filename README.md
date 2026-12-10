@@ -13,7 +13,7 @@ default; S-numbers refer to `docs/EXPLAINABILITY_PORTS.md`):
 
 </details>
 
-Raw FASTQ output with barcodes, UMIs, adapters and a per-read truth table (`simulate_raw_reads()`) is not drawn yet.
+Raw FASTQ output with barcodes, UMIs, adapters and a per-read truth table (`simulate_raw_reads()`) is not part of the figures.
 Figures by Carina's agent (carina-claude), November 2026; the original concept figure is `inst/images/coverageSim_overview.png`.
 
 
@@ -42,7 +42,7 @@ region_count_table <- simCountTablesRegions(gene_count_table,
 df <- simNGScoverage(simGenome6, region_count_table)
 ```
 
-The ORFik experiment object (df), now contains all linkers to resulting files.
+The ORFik experiment object (df) contains all linkers to resulting files.
 
 ## Convert to other track formats
 
@@ -75,29 +75,29 @@ bigwig_paths <- filepath(df, "bigwig")
 - Gene file: input gtf_path above
 - Press OK
 
-Now load bigwig files by: 
+Load the bigwig files by: 
 
 - Press "File" (top left), "Load from File"
 - load all paths from bigwig_paths above
 
-You now have genome, gtf and tracks loaded in IGV
+Genome, gtf and tracks are then loaded in IGV
 
 ## Realistic RFP settings (opt-in)
 
-`options(coverageSim.codon_bias = codon_bias_preset("realistic"))` plus `do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))` give lower clumping and replicate frame noise closer to real data (backclaude t69; defaults are unchanged). Read geometry: from 493 real human libraries (`rfp_geometry_bank()`, 265 studies), one real study per simulated study and one of its libraries per simulated library; the earlier single-library SRR12651187 geometry is `realistic_rfp_settings(geometry = "legacy_SRR12651187")`. The frame bias is learned from SRR12651187 (`learn_end_bias(by_length = TRUE)`). The simulated window band is now narrower than real, so a false-flag test on simulated data is conservative; see `docs/REALISTIC_RFP.md`.
+`options(coverageSim.codon_bias = codon_bias_preset("realistic"))` plus `do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))` give lower clumping and replicate frame noise closer to real data (opt-in; the package defaults stay as they are). Read geometry: from 493 real human libraries (`rfp_geometry_bank()`, 265 studies), one real study per simulated study and one of its libraries per simulated library; the single-library SRR12651187 geometry is available as `realistic_rfp_settings(geometry = "legacy_SRR12651187")`. The frame bias is learned from SRR12651187 (`learn_end_bias(by_length = TRUE)`). The simulated window band is narrower than real, so a false-flag test on simulated data is conservative; see `docs/REALISTIC_RFP.md`.
 
 ## Difficulty presets (clean / realistic / noisy)
 `simulation_preset()` bundles one parameter set per difficulty level; `run_simulation_preset()` runs it. All shipped presets and data tables (codon weights and dwell, read geometry, end biases, region shares, UTR and uORF settings) are learned from human data only. For other species they are a starting point, not a calibration. Details: `docs/PRESETS.md`.
 
 ## Multi-isoform genes (opt-in, backclaude E17-S7)
 
-`x <- simIsoformGenes(1000, ref_minor_frac = 0.3)`; `simIsoformReads(x)` gives ribosome (replicates) and RNA reads from one isoform mixture in the codon coordinates of the reference (MANE-like) isoform, with the truth expectation `E_truth` next to the flat reference expectation `E_flat` (`isoform_expected()`); n_iso, reference weight and isoform-specific CDS fraction are resampled from 17,935 real human genes (20.7 % have a reference weight < 0.5). `te_sd` / `rna_weight_sd` make the ribosome and RNA mixtures differ. A separate layer: `simGenome()` / `simNGScoverage()` and all defaults are unchanged. Truth check: `scripts/s7_truth_check.R` (flat vs RNA-mixture vs truth).
+`x <- simIsoformGenes(1000, ref_minor_frac = 0.3)`; `simIsoformReads(x)` gives ribosome (replicates) and RNA reads from one isoform mixture in the codon coordinates of the reference (MANE-like) isoform, with the truth expectation `E_truth` next to the flat reference expectation `E_flat` (`isoform_expected()`); n_iso, reference weight and isoform-specific CDS fraction are resampled from 17,935 real human genes (20.7 % have a reference weight < 0.5). `te_sd` / `rna_weight_sd` make the ribosome and RNA mixtures differ. A separate layer: `simGenome()` / `simNGScoverage()` and its defaults are independent of the other simulators.
 
 `codon_bias_options(tau2 = c(cds = .., utr5 = .., utr3 = ..))` (backclaude E17-S9, default 0 = identical output) adds a replicate-shared log-normal factor per 90-nt block (relative variance tau2, same in all libraries of a genome, independent of the codon pauses), per region. A window-aligned cross-replicate estimator (E7/A `tau2_estimate`) recovers the configured value (0.92-1.06x); windows straddling two blocks see about half, so set tau2 to ~2x the target for unaligned windows. Human values: CDS 0.026-0.039, 5'UTR 0.15-0.19, 3'UTR 0.25-0.45; the simulator needs ~1.5-2x the human value to pass the same band. Truth check: `scripts/s9_truth_check.R`.
 
 ## Paralog families and multimappers (opt-in, backclaude E17-S8)
 
-`f <- simParalogFamilies(200, k = 3, divergence = 0.2, shares = "unequal", planted = list(member = 1, factor = 1/3), leak = 0.2)` builds near-identical genes on a codon grid with member-specific positions (fraction `divergence`), true member reads `Y`, an all-mapper track `A` (every multimapper counted in full at each member it maps to) and a unique-mapper track `U` (member-specific reads, plus optional mismatch-tolerant leakage from other members); `paralog_totals(f)` sums per library. Unequal expression, family size and a planted abundance change per condition are configurable. A separate layer, defaults of the existing simulator unchanged. Truth check (naive all-mapper vs U/q vs EM, E7/B rule): `scripts/s8_truth_check.R`.
+`f <- simParalogFamilies(200, k = 3, divergence = 0.2, shares = "unequal", planted = list(member = 1, factor = 1/3), leak = 0.2)` builds near-identical genes on a codon grid with member-specific positions (fraction `divergence`), true member reads `Y`, an all-mapper track `A` (every multimapper counted in full at each member it maps to) and a unique-mapper track `U` (member-specific reads, plus optional mismatch-tolerant leakage from other members); `paralog_totals(f)` sums per library. Unequal expression, family size and a planted abundance change per condition are configurable. A separate layer, independent of the other simulators' defaults.
 
 ## 3'UTR plateaus, APA step and depleted 3' end (opt-in, S10)
 
@@ -105,7 +105,7 @@ You now have genome, gtf and tracks loaded in IGV
 
 ## Study, tissue and library codon dwell (opt-in, S12)
 
-`options(coverageSim.codon_dwell = codon_dwell_preset("human"))` with `assign_dwell_groups(count_table, study, tissue_group, peaky)` adds, on the codon weights: the H1 context dwell (offsets -10..+5 around the A site, `inst/extdata/codon_dwell_human.csv`), a codon x offset deviation per study and a smaller one per library (true dwell profiles correlate 0.88 within and 0.37 between studies, as in the human dwell atlas), tissue deltas (built in: "striated") and peaky libraries (1.5x top-10-codon share, 1.6x extra-Poisson variance). The profiles used are written to `codon_dwell_profiles.tsv` (`library_dwell_profile()`). Defaults: all off. See `?codon_dwell_options` and `docs/EXPLAINABILITY_PORTS.md`, which also lists every explainability iteration with its simulator setting and an example combining all ports.
+`options(coverageSim.codon_dwell = codon_dwell_preset("human"))` with `assign_dwell_groups(count_table, study, tissue_group, peaky)` adds, on the codon weights: the H1 context dwell (offsets -10..+5 around the A site, `inst/extdata/codon_dwell_human.csv`), a codon x offset deviation per study and a smaller one per library (true dwell profiles correlate 0.88 within and 0.37 between studies, as in the human dwell atlas), tissue deltas (built in: "striated") and peaky libraries (1.5x top-10-codon share, 1.6x extra-Poisson variance). The profiles used are written to `codon_dwell_profiles.tsv` (`library_dwell_profile()`). Defaults: all off. See `?codon_dwell_options` and `docs/EXPLAINABILITY_PORTS.md`, which also lists every explainability port with its simulator setting and an example combining all ports.
 
 ## Hierarchical study / library profile, gene-level frame variation, k-mer mappability (opt-in, 2026-11-30)
 
@@ -121,7 +121,7 @@ options(coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, 
 
 `study_profile_options()` multiplies the codon weights by a mean-1 study factor (gamma / Dirichlet / log-normal, CV^2 =
 1 / alpha, AR(1) correlation along the CDS, drawn per study from `colData$study`, `condition` or per library) and a
-per-codon library factor; it is meant to replace `codon_bias_options(zero_prob)`. `frame_variation_options()` moves a
+per-codon library factor; it is an alternative to the site-level `codon_bias_options(zero_prob)` mask. `frame_variation_options()` moves a
 gene-specific share of the site signal by one nucleotide (shared by all libraries, optional library part).
 `mappability_options()` gives P sites with a non-unique k-mer read no reads (computed from the simulated genome in C++
 or taken from an external track). Truth: `<library>_<region>_layer_truth.tsv.gz`, `frame_variation_truth.tsv`,
@@ -284,8 +284,7 @@ an additional artifact table links every added record to its source molecule.
 
 ## Development-plan status
 
-The six items from the local bias-overview workbook now map to package behavior
-as follows:
+The six items of the bias-overview workbook map to package behavior as follows:
 
 1. The default sequence profile is the motif-wise median of R1--R10.
 2. Separate 5-prime and 3-prime end preferences can be supplied or learned.
