@@ -3,8 +3,8 @@
 # known difficulty levels. Each preset is one documented parameter set over all simulator layers. Validation against
 # real human libraries: docs/PRESETS.md.
 
-# Fragment geometry with every read length's offsets collapsed onto its most likely offset (clean preset): after a
-# single per-length P-site offset every read lands in its true frame, as in ultraperiodic libraries.
+# Fragment geometry with every read length's offsets collapsed onto its most likely offset (legacy clean preset,
+# clean_model = "legacy"): after a single per-length P-site offset every read lands in its true frame.
 single_offset_geometry <- function(distribution) {
   d <- data.table::as.data.table(distribution)
   best <- d[, .(site_offset = site_offset[which.max(probability)], probability = sum(probability)),
@@ -75,7 +75,7 @@ noisy_fragment_geometry <- function(bank_geometry, noisy_geometry = c("bank", "l
   g
 }
 
-# Read-end biases of the presets (2026-12-04, claude-megafst decision 2026-12-03; end_bias = FALSE: none, as before).
+# Read-end biases of the presets (on since 2026-12-09, claude-megafst decision 2026-12-03; end_bias = FALSE: none).
 # RNase I everywhere (78% of the human libraries with a digestion call; other nuclease tables rest on one study
 # each). Protocol: circularization, the most common one behind the end-bias tables (9 of 18 studies; dual ligation
 # 5, template switching 2, RiboLace 2). noisy: the same at 1.5x strength plus the non-templated 5' T of
@@ -92,7 +92,7 @@ preset_end_bias <- function(name, end_bias = TRUE) {
 # (codon_dwell_preset("human"): H1 context offsets, study and library deviations) in realistic, the multistudy sketch
 # and noisy; noisy also makes every library "peaky" (power 1.6, variance ratio 2.5: the strongest setting whose
 # clumping stays inside the real range 3.2-17.1; 2.0 / 3.0 gave 21). clean: none. Coverage-matched RUST at 1M P-sites:
-# realistic 0.022 -> 0.065, noisy -> 0.075 (real 0.05-0.08, noisy libraries 0.10-0.13).
+# realistic 0.036 -> 0.066, noisy -> 0.075 (real 0.05-0.08, noisy libraries 0.10-0.13).
 preset_codon_dwell <- function(name, codon_dwell = TRUE) {
   if (!isTRUE(codon_dwell) || name == "clean") return(list())
   dw <- codon_dwell_preset("human")
@@ -153,9 +153,9 @@ with_end_bias <- function(settings, end_bias_fields) {
 #'  (ignored by "clean" and "noisy"): \code{realistic_rfp_settings(frame_spread = TRUE)}, every simulated library
 #'  gets the frame-0 share of its real library from the wide geometry bank (frame 0 >= 0.4), so simulated studies
 #'  vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.
-#' @param end_bias logical (default TRUE since 2026-12-04): read-end sequence biases (\code{method_end_bias()}) in
+#' @param end_bias logical (default TRUE): read-end sequence biases (\code{method_end_bias()}) in
 #'  "realistic", "realistic_heterogeneous_multistudy" (circularization + RNase I) and "noisy" (the same at 1.5x
-#'  strength with the non-templated 5' base); "clean" has none. FALSE reproduces the presets before 2026-12-04.
+#'  strength with the non-templated 5' base); "clean" has none. FALSE: no read-end biases.
 #' @param codon_dwell logical (default TRUE since 2026-12-09): the codon dwell model
 #'  (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 #'  "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio

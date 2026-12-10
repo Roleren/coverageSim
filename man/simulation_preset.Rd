@@ -38,9 +38,9 @@ kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strengt
 half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
 \code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.}
 
-\item{end_bias}{logical (default TRUE since 2026-12-04): read-end sequence biases (\code{method_end_bias()}) in
+\item{end_bias}{logical (default TRUE): read-end sequence biases (\code{method_end_bias()}) in
 "realistic", "realistic_heterogeneous_multistudy" (circularization + RNase I) and "noisy" (the same at 1.5x
-strength with the non-templated 5' base); "clean" has none. FALSE reproduces the presets before 2026-12-04.}
+strength with the non-templated 5' base); "clean" has none. FALSE: no read-end biases.}
 
 \item{codon_dwell}{logical (default TRUE since 2026-12-09): the codon dwell model
 (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",

@@ -293,5 +293,5 @@ as follows:
 4. Leader/CDS/trailer/uORF proportions are learned with explicit overlap rules.
 5. Length probabilities, offsets, end, codon and frame profiles can be learned
    and used separately for each supported fragment length.
-6. PCR duplication and secondary/NH multimapping records are optional; their
-   rates remain zero by default.
+6. PCR duplication and secondary/NH multimapping records are optional: zero in a bare
+   `simNGScoverage()` call, on in every `simulation_preset()` (see docs/PRESETS.md).

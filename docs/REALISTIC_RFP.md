@@ -60,7 +60,7 @@ With these settings the simulated replicate window noise is below real at E >= 5
 because real data has extra library-specific density noise that the knobs cannot add without also moving the frame.
 False density flags against the true simulated alphas fall to 0.2-0.3% (nominal 5%): a false-flag test on simulated
 null genes is conservative, i.e. it understates the real false-positive rate. Per-nt clumping is 3.4x Poisson (real 2.7).
-Gene-level frame variation (real sd 0.06-0.15) is not simulated (sim 0.005).
+Gene-level frame variation (real sd 0.06-0.15) was 0.005 in this setup; it is available as `frame_variation_options()` (on in `realistic_heterogeneous_multistudy`).
 
 ## t69 before / after (3 seeds; high / mid depth; t57 = before)
 | metric | before (t57) | after (realistic) | real / target |
@@ -92,4 +92,4 @@ agreed pausing metric = max / median of occupied frame-0 codon sites, skew over 
 | 1.0 / 0.7 (now) | 4.25 | 0.067 | 0.5-0.6% | 9.0 | 15.9 | 2.62 | 0.37 |
 | 1.2 / 0.7 | 5.91 | - | - | 13.5 | 27.9 | 3.59 | 0.41 |
 
-Still off: p95 peak, skew, zero share (needs replicate-shared zero masks, not yet implemented) and clumping.
+Still off: p95 peak, skew, zero share (replicate-shared zero masks: `codon_bias_options(zero_prob)`, used by the noisy preset) and clumping.

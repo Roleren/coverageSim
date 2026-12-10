@@ -47,12 +47,10 @@
 #' \code{simCountTablesRegions()}'s \code{region_proportion}, this argument is
 #' *not* nested by region. A region-nested list is rejected, because it would
 #' otherwise silently disable the RNase kernel entirely.
-#' @param auto_correlation = list(leader = list(RFP = 1, RNA = 1, CAGE = 1, PAS = 1),
-#'    cds = list(RFP = quote(abs(cos(seq(0, pi*(x/30), pi/30))) + 0.1), RNA = 1, CAGE = 1, PAS = 1),
-#'    trailer = list(RFP = 1, RNA = 1, CAGE = 1, PAS = 1),
-#'    uorf = list(RFP = quote(abs(cos(seq(0, pi*(x/30), pi/30))) + 0.1), RNA = 1, CAGE = 1, PAS = 1))
-#'    - Alternative: abs(cos(x)) + abs(cos(x*b[i])),
-#'     where b is an internal value sampled per gene in interval 3 to 15.
+#' @param auto_correlation per region and library type, default
+#'    \code{list(cds = list(RFP = shapes(9)), uorf = list(RFP = shapes(9)))}: the codon-level smoothing of
+#'    \code{\link{shapes}()} for RFP CDS and uORF reads, none elsewhere. Alternatives: another \code{shapes(i)}
+#'    expression, e.g. a cosine kernel \code{quote(abs(cos(seq(0, pi*(x/30), pi/30))) + 0.1)}, or 1 (none).
 #' A numeric odd-length kernel can also be supplied, including the learned
 #' kernel returned by code{learn_end_bias()$auto_correlation}.
 #' @param read_lengths_per a list, default: list(RFP = 25:36, RNA = 100, CAGE = 1, PAS = 1).
