@@ -320,7 +320,7 @@ leakage = S8 (`leak`); ER term not simulated (rejected; see M2-a).
 **E10 (11-19) isoform table, shared-noise decomposition, UTR tau2.** 3'UTR NU deep 17.5 -> 6.0%, 5'UTR 5.3 -> 0.9% with UTR
 tau2; shared noise = real cross-study signal not explained by sequence features (BC/E10/REPORT.md, E10/C/REPORT_C.md).
 Simulator: UTR tau2 = S9 (`tau2 = c(utr5 = 0.15-0.19, utr3 = 0.25-0.45)`); the sim UTR was a Poisson background
-(sim tau2 0.004), now structured by S10; isoforms S7.
+(sim tau2 0.004), structured by S10; isoforms S7.
 
 **E11 (11-19) protocol attributes, 3'UTR excess.** No protocol choice explains the shared excess (footprint quality only,
 rho ~0.45); the unframed 3'UTR excess: 37% follows the RNA shape (APA / isoform-like), 53% local hot spots, near annotated

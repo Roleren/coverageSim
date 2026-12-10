@@ -86,6 +86,8 @@ Genome, gtf and tracks are then loaded in IGV
 
 `options(coverageSim.codon_bias = codon_bias_preset("realistic"))` plus `do.call(simNGScoverage, c(list(...), realistic_rfp_settings()))` give lower clumping and replicate frame noise closer to real data (opt-in; the package defaults stay as they are). Read geometry: from 493 real human libraries (`rfp_geometry_bank()`, 265 studies), one real study per simulated study and one of its libraries per simulated library; the single-library SRR12651187 geometry is available as `realistic_rfp_settings(geometry = "legacy_SRR12651187")`. The frame bias is learned from SRR12651187 (`learn_end_bias(by_length = TRUE)`). The simulated window band is narrower than real, so a false-flag test on simulated data is conservative; see `docs/REALISTIC_RFP.md`.
 
+`codon_bias_preset("realistic")` (this section: fixed sharpening, pause 1.0 / 0.7) is a different object from `simulation_preset("realistic")`, whose codon layer is `codon_bias_preset("human_v2")`; see `docs/PRESETS.md`.
+
 ## Difficulty presets (clean / realistic / noisy)
 `simulation_preset()` bundles one parameter set per difficulty level; `run_simulation_preset()` runs it. All shipped presets and data tables (codon weights and dwell, read geometry, end biases, region shares, UTR and uORF settings) are learned from human data only. For other species they are a starting point, not a calibration. Details: `docs/PRESETS.md`.
 
