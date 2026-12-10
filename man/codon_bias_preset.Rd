@@ -17,20 +17,19 @@ sharpening and smoothing, which give the smooth positively autocorrelated backgr
 pause_sd 0.9 / pause_prob 0.8, CDS tau2 0.06 (S9), the Pro-Pro stall kernel and the Pro-run depletion; simulated
 per-codon ACF at lags 1-5 0.64 / 0.42 / 0.35 / 0.31 / 0.26 vs real 0.58 / 0.42 / 0.37 / 0.33 / 0.28). The
 "realistic" preset has almost no autocorrelation beyond lag 1 (0.39 / 0.03 / 0 ...): its fixed sharpening and strong
-pauses drown the smooth component. "t57" and "realistic" are unchanged.
-"human_v2" (port S14, Fable review 2026-11-22): replaces the per-gene sharpening, the smoothing and tau2 of "human"
-by a per-gene contrast exponent N(1.03, 0.15), a multi-scale log-field (AR(1) components of 3 / 12 / 400 codons,
+pauses drown the smooth component. "t57" and "realistic" have no such terms.
+"human_v2" (port S14): instead of the per-gene sharpening, the smoothing and tau2 of "human" it uses a per-gene contrast exponent N(1.03, 0.15), a multi-scale log-field (AR(1) components of 3 / 12 / 400 codons,
 variances 0.04 / 0.05 / 0.155, 72\% shared between libraries, per-gene amplitude sd 0.62) and a P-site smear kernel
 (1, 0.06, 0.03, 0.02, 0.01 at offsets 0..4) after the pauses (pause_sd 0.75 / pause_prob 0.8, Pro-Pro stalls and Pro
 runs as in "human"); every library is its own study pool (\code{study_unit = "library"}). Calibrated on two merged
 half-pools (codon-table flags 7.6\% vs the real density-fail rate 8.7\%, "human" 20-27\%): see
 \code{\link{residual_field_options}} and docs/EXPLAINABILITY_PORTS.md (S14) for the targets met. Add
 \code{field$gc_bias = TRUE} for the footprint-GC library bias (M22).
-"clean" (difficulty preset, easier than real data, since 2026-12-03): "human_v2" turned down, the mirror of
+"clean" (difficulty preset, easier than real data): "human_v2" turned down, the mirror of
 "noisy": pause_sd 0.375 and contrast sd 0.075 (half), residual field variances halved (0.02 / 0.025 / 0.0775) with
 gene amplitude sd 0.31 (half); same structure as "realistic" and "noisy", so the three presets differ only in
-strength. "clean_legacy": the former "clean" codon layer (per-genome dwell with fixed sharpening, no pauses, no
-residual field), for reproducing earlier runs. "noisy" (harder than real data): "human_v2" with pause_sd 1.0, a 30\% shared zero mask, the
+strength. "clean_legacy": the codon layer of the \code{clean_model = "legacy"} clean preset (per-genome dwell with fixed sharpening, no pauses, no
+residual field). "noisy" (harder than real data): "human_v2" with pause_sd 1.0, a 30\% shared zero mask, the
 residual field doubled (variances 0.08 / 0.10 / 0.31, 50\% shared, gene amplitude sd 0.8), a wider smear and the
 footprint-GC bias. Both are the codon layer of \code{\link{simulation_preset}}; validation in docs/PRESETS.md.}
 }

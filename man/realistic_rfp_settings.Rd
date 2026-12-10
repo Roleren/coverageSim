@@ -31,9 +31,9 @@ kernel that keeps the frame (\code{c(0.5, 0, 0, 10, 0, 0, 0.5)}: the default ker
 of the signal out of frame on top of the bank's own leakage). Simulated frame 0 then equals the bank library's
 (slope 1.00, 8 libraries 0.61-0.80); without it the simulation compresses it (0.32 + 0.38 x bank frame 0).}
 
-\item{geometry_pick}{"random" (default since 2026-12-04): the seed draws a random permutation of the bank, so
-different seeds give independent random draws of real studies; "sequential": the former rule, under which
-consecutive seeds pick neighbouring studies in name order (kept to reproduce earlier runs).}
+\item{geometry_pick}{"random" (default): the seed draws a random permutation of the bank, so
+different seeds give independent random draws of real studies; "sequential": consecutive seeds pick
+neighbouring studies in name order.}
 }
 \value{
 a list with \code{dmn_alpha_scale} (6) and \code{fragment_geometry} (with \code{frame_spread = TRUE} also
@@ -54,9 +54,9 @@ Read geometry (read-length shares and A-site offsets, \code{source = "learned"},
   study per simulated study, \code{colData(count_table)$study}, and one of its libraries per simulated library;
   \code{"library"}: an independent real library per simulated library). The bank median is the
   \code{distribution} fallback.}
- \item{"legacy_SRR12651187"}{the original single-library geometry of SRR12651187 (6 M read subsample, 2264
+ \item{"legacy_SRR12651187"}{the single-library geometry of SRR12651187 (6 M read subsample, 2264
   canonical transcripts, \code{\link{learn_fragment_geometry}}, offsets with >= 5\% of the length's best in-frame
-  fraction). Its length shares came from all reads of the library, including rRNA fragments, which makes it
+  fraction). Its length shares are from all reads of the library, including rRNA fragments, which makes it
   bimodal (26 and 31 nt); CDS reads of that library peak at 29 nt.}
 }
 Both use the by-length frame bias learned from SRR12651187 (\code{learn_end_bias(by_length = TRUE)$frame_bias})

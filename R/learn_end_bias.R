@@ -97,8 +97,7 @@
 #'   diagnostics$dmn_alpha_raw_scale (currently identical to dmn_alpha_scale
 #'   itself -- no automatic correction for a low in-frame fraction is
 #'   applied, since dividing by it has no general statistical justification;
-#'   see record_in_frame_fraction()'s comment for why an earlier
-#'   version doing that was reverted).
+#'   see record_in_frame_fraction()'s comment).
 #' @export
 learn_end_bias <- function(bam, fasta, transcripts, cds, fragment_geometry,
                            k = 1L, by_length = FALSE, min_mapq = 20,

@@ -50,7 +50,7 @@ other with alpha about 4-10 per codon (claude-megafst dmn_vs_poisson_20261130/RE
 the codon weights (the Dirichlet concentrations) of a library
 \deqn{w_{lib,i} = w_i \cdot S_{study,i} \cdot L_{lib,i}}
 where \eqn{w} is the consensus (all earlier layers), \eqn{S} the study factor and \eqn{L} the library factor, both
-with mean 1. It is meant to replace the site-level zero mask (\code{codon_bias_options(zero_prob)}): the zeros then
+with mean 1. It is an alternative to the site-level zero mask (\code{codon_bias_options(zero_prob)}): the zeros then
 come from the low tail of the study and library factors and depend on depth as in real data. The two are
 independent switches: with both set, the zero mask is applied on top (hard zeros); leave \code{zero_prob = 0}
 (as \code{realistic_heterogeneous_multistudy} does) to use the profile alone.

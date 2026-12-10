@@ -153,9 +153,7 @@ the read are 1-based and not cut to the read length:
 \code{insert_complete} says whether the whole insert is inside read 1.
 
 Footprints and read noise are generated in chunks. The same seed and chunk
-size reproduce the simulation within this implementation. Seeded reads and
-truth rows differ from earlier versions, which drew all footprints before
-assembly and used R's per-base random number stream.
+size reproduce the simulation, independent of the number of compression workers.
 }
 \examples{
 set.seed(1)

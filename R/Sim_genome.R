@@ -11,7 +11,7 @@
 #' @param out_dir = "~/Desktop/benchmark_ORFPrediction",
 #' @param genome_name = "Homo_sapiens_dummy",
 #' @param n = 500. Number of genes to create, one whole number of at least 1.
-#' @param length_model "fixed" (default, the old 300 / 140 / 105 nt for every gene) or
+#' @param length_model "fixed" (default, 300 / 140 / 105 nt for every gene) or
 #'   "human": for each of \code{cds_length}, \code{leader_length} and
 #'   \code{trailer_length} that is not given, draw per-gene log-normal lengths fitted
 #'   to human Ensembl 108 canonical transcripts (\code{\link{human_tx_lengths}}; medians
@@ -46,8 +46,8 @@
 #'   the default compact layout uses up to \code{chromosome_count} chromosomes.
 #' @param chromosome_layout Either \code{"compact"} (the default), which places
 #'   multiple genes on chromosomes, or
-#'   \code{"legacy_one_gene_per_contig"}, which recreates the historical
-#'   \code{chr1}, ..., \code{chrN} layout. Only used when \code{seqnames} is NULL.
+#'   \code{"legacy_one_gene_per_contig"}, which gives one gene per contig,
+#'   \code{chr1}, ..., \code{chrN}. Only used when \code{seqnames} is NULL.
 #' @param chromosome_count = 24. Maximum number of chromosomes in the default
 #'   compact layout, one whole number of at least 1.
 #' @param chromosome_weights Optional sampling weights controlling how genes are

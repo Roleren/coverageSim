@@ -15,7 +15,7 @@
 #' Opt-in layers that give simulated coverage the multi-scale, study-shared residual structure of real Ribo-seq
 #' relative to a codon dwell model. Pass the result as \code{codon_bias_options(field = ...)}, i.e. inside
 #' \code{options(coverageSim.codon_bias = list(..., field = residual_field_options(...)))}; with the defaults every layer
-#' is off and the simulation is unchanged. \code{codon_bias_preset("human_v2")} turns on the calibrated set.
+#' is off and the simulation has no residual field. \code{codon_bias_preset("human_v2")} turns on the calibrated set.
 #'
 #' Order inside \code{sim_sequence_bias()} (codon-level weights of CDS / uORF genes): contrast exponent and smoothing
 #' (\code{codon_bias_options(sharpen, smooth)}), pauses, library dwell, Pro-Pro stall / Pro run, then
