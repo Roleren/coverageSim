@@ -34,13 +34,16 @@ correctly or flag misfit; exotic options last.
 
 ## 1. What is there and what is missing
 
-| Area | Now | Gap for RDG testing |
+| Area | State at the 2026-11-18 review | Gap for RDG testing |
 |---|---|---|
 | Features | leader uORFs, may overlap each other or run out of frame into the CDS start | no dORF/doORF, internal out-of-frame ORF, NTE (in-frame upstream start), CTE/readthrough, frameshift, near-cognate main starts, isoforms sharing ORFs |
 | Construction | random sequence, then rejection-sampled uORF positions, codons overwritten on the chromosome, internal stops mutated away, CDS repaired, broken uORFs dropped | `max_uorfs` is only "at most": a request for 2 uORFs can silently give 0-1; no feasibility check before building; no per-gene record of requested vs built; random leaders contain unlabelled ATG ORFs; `browser()` in package code |
 | Reads per feature | gene count split into leader/CDS/trailer/uORF by fixed proportions (default 5/75/10/10 %), uORF share split uniformly or by length | no coupling: uORF translation never takes ribosomes from the CDS; no leaky scanning/reinitiation; conditions change only gene totals, so "uORF up, CDS down" (ISR) cannot be simulated |
 | Truth | true_uORFs.rds; per read `sampling_group` = region:index | no translated/untranslated status for every ORF in the sequence (no decoys with labels); no per-read feature ID across all feature types |
 | Performance | per-gene R loops; per-uORF `replaceLetterAt` copies the whole chromosome | manuscript: 36 s for 5,000 genes without uORFs vs 420 s with 2 uORFs/gene |
+
+Current status: sections 5b-5d. Frameshift (FS) and readthrough (CTE) features, the architecture presets and isoforms
+(`simIsoformGenes()`) exist; the table below is the review's starting point.
 
 ## 2. Gene architecture: declare, check, build, verify, log
 
@@ -122,7 +125,7 @@ complex architectures in roughly the time of the current no-uORF run. Results mu
   3. Medium: region sets without CDS fail (`cds_ranges` used unconditionally in simNGScoverage).
   4. (benchmark) by default the ground-truth `sampling_group` holds a per-position row index, not the region/feature,
      so reads cannot be attributed to their ORF without a workaround.
-- Realism vs real HEK293 CHX (PRJNA556704), 300 genes, 3 uORFs max (benchmark subagent, scratch covsim_bench/):
+- Realism vs real HEK293 CHX (PRJNA556704), 300 genes, benchmark setting `max_uorfs = 3` (benchmark subagent, scratch covsim_bench/):
   good: CDS frame .64/.12/.24 vs .66/.14/.19; start peak 7.2 vs 6.8 x CDS mean; roughness at matched depth (Gini .85 vs
   .87). Off: trailer density ~15x real (0.4 vs 0.03 of CDS mean) and leader 2.5x; no stop peak / pre-stop pattern;
   no 5' ramp; read lengths 27-29 vs real 31-34 (defaults); replicate codon correlation 0.28 vs 0.70 (roughness is

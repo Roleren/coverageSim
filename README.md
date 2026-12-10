@@ -296,3 +296,7 @@ The six items of the bias-overview workbook map to package behavior as follows:
    and used separately for each supported fragment length.
 6. PCR duplication and secondary/NH multimapping records are optional: zero in a bare
    `simNGScoverage()` call, on in every `simulation_preset()` (see docs/PRESETS.md).
+
+## Shipped data tables
+
+`inst/extdata/` holds the codon, amino-acid, dwell, geometry, isoform and end-bias tables the simulator reads. `inst/extdata/rnase_bias_human.csv` (per-frame RNase bias estimates of R1--R10) is reference data that no function reads; the RNase blur is the numeric `rnase_bias` kernel argument of `simNGScoverage()`.
