@@ -12,7 +12,8 @@ simCountTablesRegions(
     = list(RFP = 0.938, RNA = 0.4, CAGE = 0, PAS = 0), trailer = list(RFP = 0.017, RNA =
     0.3, CAGE = 0, PAS = 1), uorf = list(RFP = 0.02, RNA = 0, CAGE = 0, PAS = 0)),
   sampling = c(RFP = "MN", RNA = "MN", CAGE = "MN", PAS = "MN"),
-  region_dmn_concentration = 1
+  region_dmn_concentration = 1,
+  genes_with_uorf = NULL
 )
 }
 \arguments{
@@ -52,6 +53,17 @@ rare, but deliberately extreme scenario for stress-testing downstream
 tools, not something that happens at ordinary concentration values.
 Left at the default 1, this reproduces the original, unscaled DMN
 behavior.}
+
+\item{genes_with_uorf}{NULL (default) or a character vector of the
+transcript ids (count table row names) that have a uORF in the genome,
+e.g. \code{txNames(readRDS(simGenome["uorfs"]))}. NULL keeps the old
+behaviour: every gene gets the uORF share, and \code{simNGScoverage()}
+leaves out the uORF reads of genes without a uORF. When given, the uORF
+proportion is read as the library-wide share: genes without a uORF get
+no uORF reads (their other regions are rescaled to sum to 1), and genes
+with a uORF get a higher uORF share (proportion / read share of the genes
+with a uORF in that library, at most 0.9), so the expected library-wide
+share of every region stays as set in \code{region_proportion}.}
 }
 \value{
 a rangedSummarizedExperiment. The settings this run used are added

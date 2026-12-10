@@ -363,7 +363,13 @@ run_simulation_preset <- function(preset = "realistic", n = 500, out_dir = tempf
   ct <- do.call(simCountTables, c(list(n = cds, libtypes = "RFP", conditions = conditions, replicates = replicates,
                                        interceptMean = interceptMean, plot_PCA = FALSE, print_statistics = FALSE),
                                   preset$count_tables))
-  rc <- do.call(simCountTablesRegions, c(list(count_table = ct), preset$regions))
+  # uORF reads only for genes that have a uORF in this genome, at the preset's library-wide uORF share
+  # (carina-claude 2026-12-10, agreed with Håkon); before, genes without a uORF lost their uORF reads in step 4.
+  reg <- preset$regions
+  if (is.null(reg$genes_with_uorf) && !is.na(g["uorfs"]) && file.exists(g["uorfs"]))
+    reg$genes_with_uorf <- unique(txNames(readRDS(g["uorfs"])))
+  else if (is.null(reg$genes_with_uorf)) reg$genes_with_uorf <- character(0)
+  rc <- do.call(simCountTablesRegions, c(list(count_table = ct), reg))
   args <- preset$coverage
   dots <- list(...)
   # explicit technical_artifacts fields override the preset's field by field (a NULL turns all artefacts off)

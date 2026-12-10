@@ -204,6 +204,16 @@ simCountTables <- function (n = 500, libtypes = c("RFP", "RNA", "CAGE", "PAS"),
 #'   tools, not something that happens at ordinary concentration values.
 #'   Left at the default 1, this reproduces the original, unscaled DMN
 #'   behavior.
+#' @param genes_with_uorf NULL (default) or a character vector of the
+#'   transcript ids (count table row names) that have a uORF in the genome,
+#'   e.g. \code{txNames(readRDS(simGenome["uorfs"]))}. NULL keeps the old
+#'   behaviour: every gene gets the uORF share, and \code{simNGScoverage()}
+#'   leaves out the uORF reads of genes without a uORF. When given, the uORF
+#'   proportion is read as the library-wide share: genes without a uORF get
+#'   no uORF reads (their other regions are rescaled to sum to 1), and genes
+#'   with a uORF get a higher uORF share (proportion / read share of the genes
+#'   with a uORF in that library, at most 0.9), so the expected library-wide
+#'   share of every region stays as set in \code{region_proportion}.
 #' @return a rangedSummarizedExperiment. The settings this run used are added
 #'   to \code{metadata(result)$simulation_record}, after those of
 #'   \code{simCountTables()}.
@@ -225,7 +235,7 @@ simCountTablesRegions <- function(count_table = simCountTables(),
                                          trailer = list(RFP = 0.017, RNA = 0.3, CAGE = 0, PAS = 1),
                                          uorf =    list(RFP = 0.02, RNA = 0,   CAGE = 0, PAS = 0)),
                                   sampling = c(RFP = "MN", RNA = "MN", CAGE = "MN", PAS = "MN"),
-                                  region_dmn_concentration = 1) {
+                                  region_dmn_concentration = 1, genes_with_uorf = NULL) {
   # Read before any setting is used, so recording cannot change the draws.
   rng_state <- current_rng_state()
   supplied <- names(match.call())[-1]
@@ -271,14 +281,20 @@ simCountTablesRegions <- function(count_table = simCountTables(),
   libtypes <- as.character(colData(count_table)$libtype)
   stopifnot(all(libtypes %in% names(sampling)))
   mat <- matrix(nrow = nrow(assay), ncol = 0)
+  if (!is.null(genes_with_uorf)) {
+    stopifnot(is.character(genes_with_uorf))
+    has_uorf <- rownames %in% genes_with_uorf
+  }
   for (s in seq_along(colnames)) {
     libtype <- libtypes[s]
+    prob_of_gene <- uorf_aware_region_probs(prop_mat[, libtype], assay[, s],
+                                            if (!is.null(genes_with_uorf)) has_uorf)
     if (sampling[libtype] == "MN") {
-      dt <- t(as.data.table(lapply(assay[,s], function(x)
-        rmultinom(1, x, prob = prop_mat[,libtype]))))
+      dt <- t(as.data.table(lapply(seq_along(assay[, s]), function(i)
+        rmultinom(1, assay[i, s], prob = prob_of_gene(i)))))
     } else {
-      dt <- t(as.data.table(lapply(assay[,s], function(x)
-        sample_region_counts_dmn(x, prop_mat[,libtype], region_dmn_concentration))))
+      dt <- t(as.data.table(lapply(seq_along(assay[, s]), function(i)
+        sample_region_counts_dmn(assay[i, s], prob_of_gene(i), region_dmn_concentration))))
     }
     colnames(dt) <- rownames(prop_mat)
     mat <-cbind(mat, dt)
@@ -306,6 +322,28 @@ simCountTablesRegions <- function(count_table = simCountTables(),
   step_record$settings$count_table <- count_table_given
   message("Done")
   return(add_step_record(count_table, step_record))
+}
+
+# Region probabilities per gene for one library (carina-claude 2026-12-10, agreed with Håkon): with has_uorf
+# NULL every gene gets `p` (old behaviour). Otherwise the uORF share p["uorf"] is the library-wide share: genes
+# without a uORF get none (other regions rescaled to sum to 1), genes with a uORF get u2 = p["uorf"] / f, where f is
+# their share of the library's reads (capped at 0.9), and their other regions are scaled by (1 - u2) / (1 - u).
+# Then the expected library-wide share of every region equals p. Returns a function of the gene index.
+uorf_aware_region_probs <- function(p, counts, has_uorf = NULL) {
+  u <- if ("uorf" %in% names(p)) p[["uorf"]] else 0
+  if (is.null(has_uorf) || u <= 0 || u >= 1) return(function(i) p)
+  p_no <- p; p_no[["uorf"]] <- 0; p_no <- p_no / sum(p_no)
+  f <- sum(counts[has_uorf]) / max(sum(counts), 1)
+  if (f <= 0) {
+    if (any(counts > 0))
+      message("- no reads on genes with a uORF: the uORF share (", u, ") goes to the other regions")
+    return(function(i) p_no)
+  }
+  u2 <- min(u / f, 0.9)
+  if (u2 < u / f)
+    message("- uORF share per gene with a uORF capped at 0.9 (library-wide uORF share below ", u, ")")
+  p_yes <- p * (1 - u2) / (1 - u); p_yes[["uorf"]] <- u2
+  function(i) if (has_uorf[i]) p_yes else p_no
 }
 
 # Design matrix of the count simulation: one column per library type (or an

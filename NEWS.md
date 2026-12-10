@@ -1,5 +1,12 @@
 # coverageSim (development version)
 
+* uORF reads only for genes with a uORF (Carina, Håkon, 2026-12-10): `simCountTablesRegions(genes_with_uorf)` (default
+  NULL = former behaviour, identical draws). When given, the uORF proportion is the library-wide uORF share: genes
+  without a uORF get no uORF reads, genes with a uORF a correspondingly higher share, so every region keeps its set
+  library-wide share. `run_simulation_preset()` passes the genes with a uORF of its genome. Before, genes without a
+  uORF still drew uORF reads, which `simNGScoverage()` then left out: the 5'UTR (leader + uORF) of "realistic" was
+  3.5 % instead of the set 4.5 % (human median 4.3 %); now 4.5 %. Preset outputs with a fixed seed change.
+
 * `realistic_heterogeneous_multistudy`: read-end protocol per study (2026-12-10, Håkon w144). Each study
   (`colData(count_table)$study`) draws its library method and nuclease from the mix behind the shipped end-bias
   tables (new `protocol_mix_observed()`: circularization 0.50, dual ligation 0.28, template switching 0.11, RiboLace
