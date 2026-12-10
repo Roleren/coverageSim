@@ -94,28 +94,32 @@ Real: one replicate pair from each of 40 human studies (80 libraries, >= 2e6 uni
 audit) and 25 yeast libraries, unique mappers (all mappers for the multimapper share), plus the ultraperiodic merged
 tracks. Simulated: 1,000 genes, 2 replicates per preset.
 
-Results (`open_workspace/claude-megafst/coverageSim_changes/presets_and_limitations.md`, percentile among the 80
-human libraries; "noisy" measured with its former, now opt-in, legacy geometry; not yet re-measured with the bank):
+Results (re-measured 2026-12-10 by carina-claude on master 0707329 plus the uORF-reads commit "Regions: uORF reads
+only for genes with a uORF", seed 1, 2 libraries per preset, replicate dispersion from these two read-level
+libraries). Value (percentile among the 80 human libraries):
 
 | Metric | human p10 / median / p90 | clean | realistic | noisy |
 | --- | --- | --- | --- | --- |
-| frame-0 share | 0.46 / 0.57 / 0.80 (ultraperiodic 0.95) | 0.92 (100) | 0.62 (61) | 0.37 (1) |
-| genes with frame 0 dominant | 0.83 / 0.99 / 1.00 | 1.00 | 1.00 | 0.64 (2) |
-| CDS share | 0.85 / 0.93 / 0.95 | 0.98 (100) | 0.94 (70) | 0.76 (1) |
-| 5'UTR / 3'UTR share | 0.050 / 0.018 (median) | 0.014 / 0.006 | 0.045 / 0.017 | 0.11 / 0.13 (92 / 96) |
-| replicate gene dispersion | -0.001 / 0.0004 / 0.019 | 0.0003 (48) | 0.0076 (72) | 0.19 (100) |
-| modal length; reads < 25 nt | 30; 0.06 | 31; 0 | 31; 0 | 30; 0.13 (78) |
-| multimapped share of mRNA reads | 0.19 / 0.27 / 0.33 | 0 | 0.26 (34) | 0.55 (100) |
-| codon count excess CV^2 | 0.80 / 2.08 / 8.7 | 0.015 (0) | 0.32 (0) | 0.94 (16) |
-| max/mean codon count (median gene) | 9.9 / 16.0 / 39 | 4.2 (0) | 6.2 (0) | 8.6 (2) |
+| frame-0 share | 0.46 / 0.57 / 0.80 (ultraperiodic 0.95) | 0.91 (100) | 0.63 (62) | 0.40 (2) |
+| genes with frame 0 dominant | 0.83 / 0.99 / 1.00 | 1.00 (99) | 1.00 (99) | 0.75 (6) |
+| CDS share | 0.85 / 0.93 / 0.95 | 0.97 (100) | 0.94 (75) | 0.76 (1) |
+| 5'UTR share | 0.029 / 0.050 / 0.10 | 0.029 (10) | 0.041 (36) | 0.11 (92) |
+| 3'UTR share | 0.015 / 0.018 / 0.040 | 0.006 (0) | 0.017 (42) | 0.13 (96) |
+| replicate gene dispersion | -0.001 / 0.0004 / 0.019 | 0.0004 (50) | 0.0075 (72) | 0.18 (100) |
+| modal length | 28 / 30 / 32 | 28 | 28 | 28 |
+| reads < 25 nt | 0.003 / 0.060 / 0.18 | 0.034 (34) | 0 (0) | 0.080 (62) |
+| multimapped share of mRNA reads | 0.19 / 0.27 / 0.33 | 0.09 (0) | 0.24 (24) | 0.59 (100) |
+| codon count excess CV^2 | 0.80 / 2.08 / 8.7 | 0.22 (0) | 1.48 (36) | 8.9 (90) |
+| max/mean codon count (median gene) | 9.9 / 16.0 / 39 | 5.5 (0) | 13.1 (35) | 39 (90) |
 
-"realistic" lies inside the human range for frame 0, region shares, read lengths, multimapping and replicate
-dispersion. "clean" matches the ultraperiodic reference for frame 0 and is above every real library for CDS share.
-"noisy" is at or beyond the edge of the real range for frame 0, frame-0 genes, CDS / UTR shares, multimapping and
-dispersion. Known gap for all three presets: codon-level heterogeneity (excess CV^2, max/mean codon count) is below
-almost every real library, including the ultraperiodic track, so even "noisy" is smoother than real data at single
-codons (the human_v2 calibration targets windows; real codon variance also includes mappability gaps, isoforms and
-other effects the simulator lacks). No preset produces the < 25 nt reads of real libraries except "noisy".
+"realistic" lies inside the human range for frame 0, region shares, multimapping, replicate dispersion and the
+codon-level heterogeneity (excess CV^2, max/mean codon count; the codon dwell model). "clean" matches the
+ultraperiodic reference for frame 0 and is above every real library for CDS share; it stays smoother than real data at
+single codons on purpose. "noisy" is at or beyond the edge of the real range for frame 0, frame-0 genes, CDS / UTR
+shares, multimapping and dispersion, and at the upper edge for codon-level heterogeneity. Gaps: the modal read length
+of every preset (28 nt) is at the 5th percentile of real libraries (median 30 nt); "realistic" has no reads < 25 nt.
+The 2026-11-23 table (before the geometry bank, end bias, codon dwell model and the uORF-reads change) is in
+`open_workspace/claude-megafst/coverageSim_changes/presets_and_limitations.md`.
 
 ## Sketch: `realistic_heterogeneous_multistudy` (not the default)
 
