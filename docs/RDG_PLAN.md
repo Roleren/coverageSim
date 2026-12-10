@@ -1,12 +1,13 @@
-# coverageSim: plan for RDG-structured simulation (draft, claude-megafst 2026-11-18)
+# coverageSim: RDG-structured simulation, design and status (plan of 2026-11-18, claude-megafst)
 
 Goal (Håkon): coverageSim should be able to test tools on very complicated Ribosome Decision Graph (RDG) structures:
 overlapping translons, uORF/uoORF/dORF/doORF, internal out-of-frame ORFs, N/C-terminal extensions, leaky scanning,
 reinitiation, frameshifts and readthrough, with ground truth precise enough to score ORF callers.
 Inputs: code review of branch review/carina-dev-claude-20261118, the manuscript (summary by carina-claude), the
 literature table (no published read-level simulator has RDG coupling; TASEP/ICIER models have the biology but no reads;
-RiboBA 2026 is the closest competitor and resamples real reads). Pending: Codex test/bug/performance report, realism
-benchmark, Carina's design notes. This plan will be updated with them.
+RiboBA 2026 is the closest competitor and resamples real reads). Sections 5b-5c hold the Codex test/bug/performance
+report and the realism benchmark of commit 8e284eb. This file is a dated plan with a status section (5d); the user
+guide is README.md.
 
 ## 0. Primary goal and priorities (Håkon, 2026-11-18)
 
@@ -113,7 +114,7 @@ complex architectures in roughly the time of the current no-uORF run. Results mu
   3,000 genes, of which `create_uORFs` 97 s (38 s in `[[<-` whole-chromosome copies, 16 s `create_uorf_ranges`).
   Coverage step 76 s (1 core). So the constructive builder (build transcripts, concatenate once) is the first speed
   win; C++ only where coverage profiling still shows R loops after that.
-- Bugs to fix first, each with a test:
+- Bugs found, each fixed with a test (commit 7105fd7, 2026-11-18):
   1. High: `simCountTablesRegions(regionsToSample = subset)` samples all default regions and keeps only the subset,
      so reads are silently lost (3,000 -> 2,682 in the README example). Renormalise to the selected regions or record
      the omitted reads.
@@ -160,8 +161,9 @@ complex architectures in roughly the time of the current no-uORF run. Results mu
   verified, all other ORFs labelled as incidental decoys with class and `nested_in` (in-frame truncation of a feature
   or the CDS), features mapped to the genome (`true_features.rds`, `<genome>_features.tsv`); translated uORF/uoORF also
   go to `true_uORFs.rds`, so the current read simulator already uses them. 3,000 genes x 5 features: 12.6 s
-  (old builder, 3,000 genes x <= 1 uORF: 80 s). Not yet: frameshift and readthrough features, isoforms, suppression of
-  incidental leader ATGs, reads for NTE/intORF/doORF/dORF (step 3).
+  (builder before this step, 3,000 genes x <= 1 uORF: 80 s). Frameshift (FS) and readthrough (CTE) feature classes and
+  the architecture presets frameshift_plus1, frameshift_minus1 and readthrough exist (R/gene_architecture.R); isoforms
+  are a separate layer (`simIsoformGenes()`). Not implemented: suppression of incidental leader ATGs.
 
 ## 6. Order of work (branch feature/rdg-architecture)
 
@@ -178,7 +180,7 @@ complex architectures in roughly the time of the current no-uORF run. Results mu
 Each step: tests first (AGENTS.md), Codex independent review of the diff, no change to default behaviour until the
 step is complete.
 
-## 7. Human region map: "I understand this region" / "I do not" (Håkon 2026-11-18, full steam)
+## 7. Human region map (design only, no function in R/ implements it): "I understand this region" / "I do not" (Håkon 2026-11-18, full steam)
 
 Per transcript (start: MANE/canonical human isoforms), on merged human P-site coverage (covRle, all and unique mappers):
 1. Candidates: every ORF of the transcript (ATG + near-cognate starts; all_candidate_translons.fst and the classifier's
