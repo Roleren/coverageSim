@@ -13,23 +13,43 @@
 #          rRNA/ncRNA fragments, which made the single-library SRR12651187 geometry bimodal);
 #   A-site offset a = -o + 3; frame-1 reads come from site offset a - 1, frame-2 reads from a + 1, so
 #   P(l, a) = P(l) f0, P(l, a - 1) = P(l) f1, P(l, a + 1) = P(l) f2 (same convention as learn_fragment_geometry()).
-# Selection: lengths 25-36 with a P-site shift of 8-16 nt; libraries with >= 1e6 CDS reads in those lengths,
+# Codon-off shifts (2026-12-10): a library's P-site shift for one length can be a whole codon off (the frame counts
+#   cannot show it: they are the same modulo 3), which moves that length's reads 3 nt at the start and stop codons.
+#   Example: the 2026-12-02 bank had SRR24474729 at shift -11 for 25-30 nt and -14 for 31 nt (its P-shift then; now
+#   -12 / -13), so simulations with that library put the 31 nt start peak 3 nt off the other lengths. A length whose
+#   shift is >= 2 nt from the library's read-weighted modal shift is moved by whole codons to the frame-equivalent
+#   shift nearest the mode (o + 3 * round((mode - o) / 3)); frame shares are unchanged.
+# Selection: lengths 25-36 with a P-site shift of 8-16 nt (after the codon correction); libraries with >= 1e6 CDS reads in those lengths,
 #   >= 6 such lengths and pooled frame 0 >= min_frame0; at most 2 libraries per study (seed 1).
 suppressPackageStartupMessages(library(data.table))
 args <- commandArgs(TRUE)
 min_frame0 <- if (length(args)) as.numeric(args[1]) else 0.6
+# optional second argument: an earlier bank .rds whose library set is rebuilt (2026-12-10: the shipped banks were
+# rebuilt with those of their 497 / 909 libraries that still pass the filters)
+keep_from <- if (length(args) > 1) args[2] else NA_character_
 out_file <- if (min_frame0 == 0.6) "inst/extdata/rfp_geometry_bank_human.rds" else "inst/extdata/rfp_geometry_bank_human_wide.rds"
 src <- "~/livemount/Bio_data/processed_data/all_samples-Homo_sapiens/QC_STATS/frames_per_library_length.fst"
-x <- fst::read_fst(path.expand(src), as.data.table = TRUE)[mapper == "unique" & read_length %in% 25:36 &
-                                                             offset <= -8 & offset >= -16]
+x <- fst::read_fst(path.expand(src), as.data.table = TRUE)[mapper == "unique" & read_length %in% 25:36]
 stopifnot(!any(grepl("local", x$experiment)))
 x[, n := frame0 + frame1 + frame2]
 x <- x[n > 0]
+x[, mode_offset := .SD[, .(w = sum(n)), by = offset][which.max(w), offset], by = Run]
+x[, codon_moved := abs(offset - mode_offset) >= 2L]
+x[codon_moved == TRUE, offset := offset + 3L * as.integer(round((mode_offset - offset) / 3))]
+cat("lengths moved by whole codons:", x[, sum(codon_moved)], "of", nrow(x), "library x length pairs\n")
+x <- x[offset <= -8 & offset >= -16]
 lib <- x[, .(cds_reads = sum(n), frame0 = sum(frame0) / sum(n), n_lengths = .N,
              mode_length = read_length[which.max(n)]), by = .(study = experiment, run = Run)]
 ok <- lib[cds_reads >= 1e6 & n_lengths >= 6 & frame0 >= min_frame0]
-set.seed(1)
-ok <- ok[, .SD[sample(.N, min(.N, 2L))], by = study]
+if (!is.na(keep_from)) {
+  # rebuild the libraries of an earlier bank that still pass the filters (current shifts and frame counts)
+  keep <- readRDS(keep_from)$libraries$run
+  ok <- ok[run %in% keep]
+  cat("kept", nrow(ok), "of", length(keep), "libraries of", keep_from, "\n")
+} else {
+  set.seed(1)
+  ok <- ok[, .SD[sample(.N, min(.N, 2L))], by = study]
+}
 setorder(ok, study, run)
 b <- x[ok[, .(run)], on = c(Run = "run")]
 b[, p_len := n / sum(n), by = Run]
@@ -64,7 +84,7 @@ out <- list(
   source = paste0("coverageSim analysis/geometry_bank/build_geometry_bank.R (", Sys.Date(), "): ",
                   nrow(ok), " public human Ribo-seq libraries from ", uniqueN(ok$study),
                   " studies (unique mappers, CDS reads per length after each library's own P-site shift, ",
-                  "lengths 25-36, >= 1e6 CDS reads, >= 6 lengths, frame 0 >= ", min_frame0, ", <= 2 libraries per study); ",
+                  "lengths 25-36, codon-off length shifts moved to the library's modal shift, >= 1e6 CDS reads, >= 6 lengths, frame 0 >= ", min_frame0, ", <= 2 libraries per study); ",
                   "A-site convention, frame-1/2 reads as offsets -1/+1"),
   site_reference = "a_site",
   bank = as.data.frame(bank),

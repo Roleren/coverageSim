@@ -4,7 +4,7 @@
 test_that("the wide bank covers the real frame-0 range; the original bank is unchanged", {
   b <- rfp_geometry_bank()
   w <- rfp_geometry_bank(wide = TRUE)
-  expect_equal(nrow(b$libraries), 497L)
+  expect_equal(nrow(b$libraries), 493L)  # 497 before the 2026-12-10 rebuild
   expect_gte(min(b$libraries$frame0), 0.6)
   expect_gt(nrow(w$libraries), 800L)
   expect_gte(min(w$libraries$frame0), 0.4)

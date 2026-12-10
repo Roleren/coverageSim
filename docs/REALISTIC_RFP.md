@@ -8,12 +8,14 @@ exp <- do.call(simNGScoverage, c(list(simGenome = g, count_table = counts, ...),
 
 `codon_bias_preset("t57")` and all defaults are unchanged.
 
-Read geometry (since 2026-12-02): the geometry bank `rfp_geometry_bank()`, 497 public human libraries from 266
+Read geometry (since 2026-12-02): the geometry bank `rfp_geometry_bank()`, 493 public human libraries from 265
 studies (unique mappers, CDS reads per length 25-36 after each library's own P-site shift, >= 1e6 CDS reads, >= 6
 lengths, frame 0 >= 0.6, <= 2 per study; `analysis/geometry_bank/build_geometry_bank.R`). Each simulated library
 gets one real library's geometry (`geometry_unit = "study"` or `"library"`). Lengths a library's P-shift did not
 accept are absent, so >= 31 nt reads are rarer than in whole-library length distributions. Figure:
-`analysis/geometry_bank/figure_srr12651187_vs_bank.R`.
+`analysis/geometry_bank/figure_srr12651187_vs_bank.R`. A length whose shift is >= 2 nt from the library's modal
+shift is moved by whole codons to the frame-equivalent shift nearest the mode: the frame counts cannot show a shift
+one codon off, but that length's start / stop peaks would sit 3 nt from the other lengths.
 
 Legacy geometry (`realistic_rfp_settings(geometry = "legacy_SRR12651187")`, used for the t69 / t75 numbers below):
 SRR12651187, 6 M read subsample, 2264 canonical transcripts, `learn_fragment_geometry()` (lengths 25-36, offsets
@@ -43,8 +45,8 @@ simulated studies differ in periodicity like real ones. Default off; the default
   0.5)` moves 35% of the signal out of frame on top of it, and the SRR12651187 frame bias pulls every library toward
   the same profile.
 - **What it changes**: (1) the wide bank `rfp_geometry_bank(wide = TRUE)`: same build with pooled frame 0 >= 0.4
-  instead of 0.6 (`Rscript analysis/geometry_bank/build_geometry_bank.R 0.4`; 909 libraries from 472 studies, frame 0
-  0.40-0.88, median 0.57; source libraries p10 / median / p90 0.43 / 0.58 / 0.75); (2) no frame bias table; (3) a
+  instead of 0.6 (`Rscript analysis/geometry_bank/build_geometry_bank.R 0.4`; 881 libraries from 460 studies, frame 0
+  0.40-0.88, median 0.60; source libraries p10 / median / p90 0.43 / 0.58 / 0.75); (2) no frame bias table; (3) a
   frame-keeping RNase kernel `c(0.5, 0, 0, 10, 0, 0, 0.5)` (smear only at +-3 nt).
 - **Result** (400 genes, 1 library per draw, P-site offsets chosen per length by max frame 0, 1e5 P-sites; 10 draws):
   "realistic" frame 0 0.41-0.74 (p10 / median / p90 0.43 / 0.55 / 0.71), slope 0.97 against the bank library, mean
