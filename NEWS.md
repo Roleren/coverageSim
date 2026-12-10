@@ -129,7 +129,7 @@
   linker and adapter, cuts to the read length, with Illumina-like qualities and
   errors, adapter dimers, contaminants and a second organism; optional read 2.
   `raw_read_protocol()` has presets (Ingolia 2012, McGlincy & Ingolia 2017,
-  NEXTflex and TruSeq small RNA, TruSeq, SMARTer, OTTR, poly(A)/CATS, RiboLace)
+  NEXTflex and TruSeq small RNA, TruSeq, SMARTer, OTTR, poly(A)/CATS, RiboLace; `raw_read_protocols()` lists all 13 current presets plus custom)
   and custom layouts; `raw_read_trim_settings()` gives the trimming that undoes
   one. Example: analysis/workflows/simulate_raw_reads_example.R.
 * `simulate_raw_reads()` streams footprint sampling and writes FASTQ and truth
