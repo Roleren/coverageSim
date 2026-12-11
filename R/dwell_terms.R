@@ -293,7 +293,10 @@ as_codon_list <- function(seqs) {
 #' eta = sum over offsets o of (aa + syn) at codon p + 1 + o + pair cells (x amplitudes) + motifs (x amplitudes)
 #' + state and ramp terms (\code{#:} P site at codon 1, \code{#+1} codon 2, \code{&-1} codon n - 2, \code{&} codon
 #' n - 1 = stop in the A site, \code{&+1} codon n = stop in the P site, \code{#&:} ORFs with one sense codon,
-#' \code{ramp:k}, \code{stop_ramp:-k}). Offsets outside the ORF's sense codons contribute 0; \code{tech_*} rows are
+#' \code{ramp:k}, \code{stop_ramp:-k}). With \code{index = "A"} (and on the simulator's A-site path, \code{a_shift = 0})
+#' the positions are A-site codons 1..n (P-site codons 0..n - 1), so the \code{&+1} state
+#' (stop codon in the P site, A site beyond the CDS) has no position and is not used: those reads fall outside the
+#' A-site-indexed CDS. Offsets outside the ORF's sense codons contribute 0; \code{tech_*} rows are
 #' never used. Library tables (from \code{\link{dwell_terms_draw_library}}) carry their amplitude rows themselves.
 #' @param terms dwell_terms rows of one scope and stratum, or a \code{\link{load_dwell_terms}} object.
 #' @param seqs named character vector of ORF sequences including the stop codon, or a list of codon vectors.
@@ -314,10 +317,11 @@ dwell_eta <- function(terms, seqs, window = "w10_5", index = c("P", "A"), code =
 
 # eta in weight-vector order, one vector per gene of n codons: position i is the decoding site, i.e. P-site codon i
 # (a_shift = 1) or A-site codon i = P-site codon i - 1 (a_shift = 0; codon 1 gets the #-1 state if the table has it).
-dwell_eta_vectors <- function(terms, codons, a_shift = 1L, window = "w10_5") {
+# part = "dw_state" returns the state + ramp part only (used to keep peaky_power off the start / stop states).
+dwell_eta_vectors <- function(terms, codons, a_shift = 1L, window = "w10_5", part = "eta") {
   tabs <- if (is.list(terms) && !is.data.frame(terms) && !is.null(terms$main)) terms else dwell_eta_tables(terms, window)
   e <- if (isTRUE(a_shift == 0L)) dwell_eta_core(tabs, codons, 0L, -1L) else dwell_eta_core(tabs, codons, 1L, 0L)
-  split(e$eta, factor(e$orf_i, levels = seq_along(codons)))
+  split(e[[part]], factor(e$orf_i, levels = seq_along(codons)))
 }
 
 # ---- library draws (replace the S12 study / library layers on this path) ------------------------------------------
@@ -402,6 +406,9 @@ dwell_terms_check_options <- function(seq_bias, codon_dwell) {
                            "Pro-Pro cells and PPP motif of the model carry them)")
   message("seq_bias dwell_terms ", seq_bias$model_version, " (", basename(seq_bias$source), "): sharpening and codon ",
           "smoothing off")
+  if (is.null(seq_bias$spread))
+    message("seq_bias dwell_terms: no spread table, every library gets the consensus profile (no study / library ",
+            "deviations; give load_dwell_terms(spread = ) for realistic between-library variation)")
   if (!is.null(codon_dwell) && (codon_dwell$opts$global != "none" || isTRUE(codon_dwell$opts$study_dwell)))
     stop("codon_dwell_options(global / study_dwell) would count the context dwell twice with seq_bias dwell_terms; ",
          "use a dwell_terms spread table for study / library draws (tissue groups and peaky libraries stay allowed)",
@@ -420,6 +427,8 @@ add_dwell_terms_bias <- function(simGenome, dt_range, dt, region_ranges, lengths
   dt_range[, position := seq_len(.N), by = genes]
   seq_alpha <- lapply(eta, exp)
   names(seq_alpha) <- levels(factor(dt_range$genes[c(TRUE, FALSE, FALSE)]))
+  # state + ramp factor per codon: sim_sequence_bias() applies peaky_power to the elongation part only
+  attr(seq_alpha, "state_factor") <- lapply(dwell_eta_vectors(dt$terms, codons, a_shift, dt$window, "dw_state"), exp)
   attr(seq_alpha, "start_codon_marked") <- FALSE
   attr(seq_alpha, "dwell_terms") <- TRUE
   seq_alpha

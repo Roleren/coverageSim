@@ -667,7 +667,7 @@ nt_coverage_all_regions <- function(count_table_regions, libClass,
         dwell <- library_dwell_for_region(get0("codon_dwell", envir = env, inherits = FALSE),
                                           get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
                                           colnames(count_table_regions),
-                                          get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 0L))
+                                          get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 1L))
         # Opt-in unified dwell model library draws (dwell_terms spread): exp(eta_library - eta_consensus) per codon.
         udm_f <- dwell_terms_library_factors(get0("dwell_terms_run", envir = env, inherits = FALSE),
                                              get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),

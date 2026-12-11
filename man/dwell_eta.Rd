@@ -32,6 +32,9 @@ available): per P-site codon p of each ORF,
 eta = sum over offsets o of (aa + syn) at codon p + 1 + o + pair cells (x amplitudes) + motifs (x amplitudes)
 + state and ramp terms (\code{#:} P site at codon 1, \code{#+1} codon 2, \code{&-1} codon n - 2, \code{&} codon
 n - 1 = stop in the A site, \code{&+1} codon n = stop in the P site, \code{#&:} ORFs with one sense codon,
-\code{ramp:k}, \code{stop_ramp:-k}). Offsets outside the ORF's sense codons contribute 0; \code{tech_*} rows are
+\code{ramp:k}, \code{stop_ramp:-k}). With \code{index = "A"} (and on the simulator's A-site path, \code{a_shift = 0})
+the positions are A-site codons 1..n (P-site codons 0..n - 1), so the \code{&+1} state
+(stop codon in the P site, A site beyond the CDS) has no position and is not used: those reads fall outside the
+A-site-indexed CDS. Offsets outside the ORF's sense codons contribute 0; \code{tech_*} rows are
 never used. Library tables (from \code{\link{dwell_terms_draw_library}}) carry their amplitude rows themselves.
 }

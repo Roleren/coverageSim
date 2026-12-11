@@ -720,6 +720,14 @@ apply_autocorrelation_kernel <- function(signal, kernel) {
 # for the same quantity are a trap: a script calling this function directly
 # would get a different amount of smearing than the simulation it is meant to
 # mirror, with nothing in the output to show it.
+# Peaky-library power on codon weights; state_factor (dwell_terms path: consensus start / stop states and ramps) is
+# divided out before the power and multiplied back after, so only the elongation contrast is sharpened.
+peaky_weights <- function(x, peaky_power, state_factor = NULL) {
+  if (peaky_power == 1) return(x)
+  if (!is.null(state_factor) && length(state_factor) == length(x)) (x / state_factor)^peaky_power * state_factor
+  else x^peaky_power
+}
+
 sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
                               seq_acf = 9, rnase_acf =
                                 c(0.5, 2, 1, 10, 2, 1, 0.5), region = "cds",
@@ -838,6 +846,10 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # Step 1c2 (opt-in, codon_dwell_options(), port S12): library-specific codon dwell (global context layer + study +
   # library deviation + tissue delta) as one multiplicative factor per codon, then the peaky-library power. Applied
   # after the smoothing, like the pauses, so single-codon effects survive.
+  # On the dwell_terms path the power acts on the elongation part only: the start / stop states and ramps (consensus
+  # state factor) are divided out before and multiplied back after, so peaky libraries get sharper codon contrast but
+  # not sharper start / stop peaks (peaky calibration is on elongation clumping, RUST).
+  sf <- if (udm) attr(alpha_matrix, "state_factor") else NULL
   if (!is.null(alpha_matrix) && (!is.null(codon_factors) || peaky_power != 1)) {
     res <- lapply(seq_along(res), function(i) {
       x <- res[[i]]
@@ -845,7 +857,7 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
         if (length(codon_factors[[i]]) != length(x)) stop("codon_factors do not match the codons of gene ", i)
         x <- x * codon_factors[[i]]
       }
-      x^peaky_power
+      peaky_weights(x, peaky_power, sf[[i]])
     })
   }
   # Step 1c3 (opt-in, codon_bias_options(pp_stall, pro_run), port S13): codon-identity pauses after the dwell layers,

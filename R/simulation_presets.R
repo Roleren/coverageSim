@@ -96,6 +96,10 @@ preset_end_bias <- function(name, end_bias = TRUE) {
 preset_codon_dwell <- function(name, codon_dwell = TRUE) {
   if (!isTRUE(codon_dwell) || name == "clean") return(list())
   dw <- codon_dwell_preset("human")
+  # Unified dwell model path (options(coverageSim.dwell_terms) set BEFORE the preset is built): the context dwell,
+  # study and library deviations come from the dwell_terms table and its spread table, so the S12 global / study
+  # layers are off; tissue groups and peaky libraries stay (peaky power on the elongation part only).
+  if (!is.null(dwell_terms_option())) dw <- utils::modifyList(dw, list(global = "none", study_dwell = FALSE))
   if (name == "noisy") dw <- utils::modifyList(dw, list(peaky_power = 1.6, peaky_var_ratio = 2.5, peaky_default = TRUE))
   list(coverageSim.codon_dwell = dw)
 }

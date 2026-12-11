@@ -212,3 +212,20 @@ test_that("simNGScoverage on the dwell_terms path: planted A-site codon effect, 
     expect_gt(share / freq, 3)
   }
 })
+
+test_that("review 20261211: presets switch off the S12 global / study layers on the dwell_terms path", {
+  old <- options(coverageSim.dwell_terms = TRUE); on.exit(options(old))
+  p <- coverageSim:::preset_codon_dwell("realistic")$coverageSim.codon_dwell
+  expect_equal(p$global, "none"); expect_false(p$study_dwell)
+  n <- coverageSim:::preset_codon_dwell("noisy")$coverageSim.codon_dwell
+  expect_equal(n$global, "none"); expect_equal(n$peaky_power, 1.6)
+  options(coverageSim.dwell_terms = NULL)
+  expect_equal(coverageSim:::preset_codon_dwell("realistic")$coverageSim.codon_dwell$global, "h1")
+})
+
+test_that("review 20261211: peaky power leaves the state factor unchanged on the dwell_terms path", {
+  x <- coverageSim:::peaky_weights(c(4, 1, 2, 1, 3), 2, c(4, 1, 1, 1, 3))
+  # elongation part (x / state) squared, states kept: 4 -> 4, 2 -> 4, 3 -> 3
+  expect_equal(coverageSim:::peaky_weights(c(4, 1, 2), 2), c(16, 1, 4))
+  expect_equal(x / x[2], c(4, 1, 4, 1, 3), tolerance = 1e-8)
+})

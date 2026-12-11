@@ -20,6 +20,11 @@
   cells, PPP / tunnel motifs, states + ramps; consensus rows only, no tech rows). Comparison with the S12 atlas layer:
   `analysis/R/compare_dwell_terms_vs_codon_dwell.R` (v1 vs `codon_dwell_human.csv` atlas_consensus: r 0.92-0.98 at
   offsets -4..+3, 0.24-0.45 at +4 / +5, 0.77 at -5 / -6; 0.88 pooled).
+- Review 2026-12-11 (carina-claude): presets realistic / noisy built with `options(coverageSim.dwell_terms)` set switch
+  the S12 global / study layers off (tissue groups and peaky libraries stay); peaky_power on the dwell_terms path acts on
+  the elongation part only (start / stop states and ramps divided out and multiplied back, `peaky_weights()`); a
+  message when no spread table is given (every library then gets the consensus profile); the `&+1` state has no
+  position on the A-site path (documented in `dwell_eta()`); one default (1) for `dwell_a_shift` lookups.
 
 * uORF reads only for genes with a uORF (Carina, Håkon, 2026-12-10): `simCountTablesRegions(genes_with_uorf)` (default
   NULL = former behaviour, identical draws). When given, the uORF proportion is the library-wide uORF share: genes
