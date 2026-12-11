@@ -1,5 +1,26 @@
 # coverageSim (development version)
 
+* Unified dwell model as an opt-in codon-weight source (draft, branch feature/unified-dwell-terms, 2026-12-11; plan
+  claude-megafst unified_dwell_plan_20261211/PLAN.md sections 1.1 and 2, decisions D-a..D-g approved by Håkon).
+  Default behaviour is unchanged: `seq_bias = "AUTO"` still resolves to `load_seq_bias(type = "aa_codon")` unless
+  `options(coverageSim.dwell_terms = ...)` is set (TRUE = shipped snapshot, a path, or a list of
+  `load_dwell_terms()` arguments plus `seed` / `study_scale` / `library_scale`); `seq_bias = "dwell_terms"` or a
+  `load_dwell_terms()` object select the path explicitly. New `load_dwell_terms()` reads an ORFik `dwell_terms` table
+  (fst or csv.gz, README header, model_version check, scope, stratum: elongation rows always from `elong` (CHX +
+  no drug), state rows from `elong` or `init_inhib`); `dwell_eta()` is a vendored copy of ORFik's reference
+  composition `dwell_terms_eta()` (aa + syn per offset -10..+5, pair cells x amplitudes, PPP / tunnel motifs,
+  start / stop states and ramps; lean and full pair blocks alike; identical to ORFik 1.29.34 on the v1 human
+  consensus, tested). On this path the codon weight of a position is exp(eta) of the decoding-site ribosome (P site,
+  or A site when `site_reference = "a_site"`), no `###`/`%%%`/`&&&` tokens, sharpening and codon smoothing are off
+  (D-a), `codon_bias_options(start_ratio, stop_ratio, pp_stall, pro_run)` are ignored with a message (D-b), and the
+  S12 `codon_dwell_options(global, study_dwell)` layers are refused (double counting); tissue groups and peaky
+  libraries stay. Study / library variation: `dwell_terms_draw_library()` from a `dwell_terms_spread()` table
+  (`sd_study`, `sd_library`, `amp_sd_*`). Provenance in `<out_dir>/dwell_terms_used.tsv`. Shipped snapshot
+  `inst/extdata/dwell_terms_homo_sapiens_v1_20261211.csv.gz` (human consensus v1, lean model: aa + syn, 6 named Pro
+  cells, PPP / tunnel motifs, states + ramps; consensus rows only, no tech rows). Comparison with the S12 atlas layer:
+  `analysis/R/compare_dwell_terms_vs_codon_dwell.R` (v1 vs `codon_dwell_human.csv` atlas_consensus: r 0.92-0.98 at
+  offsets -4..+3, 0.24-0.45 at +4 / +5, 0.77 at -5 / -6; 0.88 pooled).
+
 * uORF reads only for genes with a uORF (Carina, Håkon, 2026-12-10): `simCountTablesRegions(genes_with_uorf)` (default
   NULL = former behaviour, identical draws). When given, the uORF proportion is the library-wide uORF share: genes
   without a uORF get no uORF reads, genes with a uORF a correspondingly higher share, so every region keeps its set

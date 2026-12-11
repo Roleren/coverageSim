@@ -342,6 +342,11 @@ resolve_dmn_alpha_scale <- function(scale, seq_bias) {
 # check) this still works when a wrapper function redeclares its own
 # seq_bias = "AUTO" default and forwards it explicitly.
 resolve_seq_bias <- function(seq_bias, fragment_mode, site_reference) {
+  # Unified dwell model (opt-in, dwell_terms.R): seq_bias = "dwell_terms", a load_dwell_terms() object, or "AUTO" while
+  # options(coverageSim.dwell_terms) is set. Without the option "AUTO" is unchanged.
+  if (is_dwell_terms(seq_bias)) return(seq_bias)
+  if (identical(seq_bias, "dwell_terms") || (identical(seq_bias, "AUTO") && !is.null(dwell_terms_option())))
+    return(resolve_dwell_terms(seq_bias))
   if (!identical(seq_bias, "AUTO")) return(seq_bias)
   # site_reference only governs simulated_rpf's physical fragment placement;
   # every other fragment_mode keeps the historical P-site table.
@@ -415,7 +420,7 @@ input_validation_controller <- function() {
     is_list_or_null(ideal_coverage, rnase_bias, auto_correlation,
                     sampling, read_lengths_per)
     stopifnot(is(count_table, "SummarizedExperiment"))
-    if (!is.null(seq_bias))
+    if (!is.null(seq_bias) && !is_dwell_terms(seq_bias))
       stopifnot(c("seqs", "alpha") %in% colnames(seq_bias))
     validate_lib_formats(libFormats)
     all_allowed_regions <- c("leader", "cds", "trailer", "uorf")
@@ -517,14 +522,17 @@ sequence_table_controller <- function() {
 
       if (add_sequence_bias) {
         dt_range[, genes := groupings(tile)]
-        alpha_matrix <- add_sequence_bias(simGenome, dt_range, seq_bias,
-                                          region_ranges, lengths, region)
+        alpha_matrix <- if (is_dwell_terms(seq_bias)) {
+          add_dwell_terms_bias(simGenome, dt_range, seq_bias, region_ranges, lengths, region,
+                               a_shift = get0("dwell_a_shift", inherits = FALSE, ifnotfound = 1L))
+        } else add_sequence_bias(simGenome, dt_range, seq_bias, region_ranges, lengths, region)
       }
       # Codon identities for the library dwell layers (codon_dwell_options(), S12) and the Pro-Pro stall / Pro-run
       # layers (codon_bias_options(pp_stall, pro_run), S13), only when they are active.
       assign(paste0("seq_codons_", region),
              if (add_sequence_bias && ((exists("codon_dwell", inherits = FALSE) && !is.null(codon_dwell)) ||
-                                       s13_needs_codons())) {
+                                       s13_needs_codons() ||
+                                       (exists("dwell_terms_run", inherits = FALSE) && !is.null(dwell_terms_run)))) {
                translate_orf_seq(region_ranges, simGenome["genome"], is.sorted = TRUE, as = "codon",
                                  return.as.list = TRUE)
              })
@@ -732,6 +740,11 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # after it come out close to real data through the chain as it is.
   start_ratio <- NULL
   cb_peaks <- codon_bias_options()
+  # Unified dwell model weights (add_dwell_terms_bias()): states, context and Pro-Pro terms are in the weights, so
+  # sharpening, smoothing, start / stop ratios and the S13 Pro layers are off on this path (PLAN D-a, D-b; the run-level
+  # message is dwell_terms_check_options()).
+  udm <- !is.null(alpha_matrix) && isTRUE(attr(alpha_matrix, "dwell_terms"))
+  if (udm) { cb_peaks$start_ratio <- NULL; cb_peaks$stop_ratio <- NULL }
   # Codon (1-based, in the weight vector) that carries the start / stop value. The weight vector is indexed by the
   # decoding site: the A site when a_shift = 0 (site_reference "a_site", e.g. the geometry bank), else the P site.
   # The table's own start-codon dip belongs on the start codon itself (codon 1). The explicit peaks are ribosomes:
@@ -760,8 +773,9 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
     res <- lapply(lengths, function(x) eval(ideal_coverage))
     alpha_means <- rep(mean(res[[1]]), length(res))
   }
-  # Step 1: smear each codon's weight onto its neighbouring codons.
-  if (is.numeric(seq_acf)) {
+  # Step 1: smear each codon's weight onto its neighbouring codons (not on the dwell_terms path).
+  if (udm) {
+  } else if (is.numeric(seq_acf)) {
     res <- lapply(res, apply_autocorrelation_kernel, kernel = seq_acf)
   } else if (!is.null(seq_acf)) { # Higher order auto correlation
     # Step 1b: sharpen the contrast between codons before smearing, so that
@@ -839,6 +853,7 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # stall kernel. a_shift: 1 when position i is the P site, 0 when it is the A site.
   if (!is.null(alpha_matrix) && !is.null(codons)) {
     cb <- codon_bias_options()
+    if (udm) { cb$pp_stall <- FALSE; cb$pro_run <- FALSE }
     if (s13_needs_codons(cb)) {
       if (length(codons) != length(res)) stop("codons do not match the genes of the codon weights")
       res <- lapply(seq_along(res), function(i) apply_s13_codon_layers(res[[i]], codons[[i]], a_shift, cb))

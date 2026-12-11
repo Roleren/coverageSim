@@ -1,0 +1,13 @@
+organism: homo_sapiens
+version: v1_20261211
+model_version: udm-1.0.0
+ORFik: 1.29.34
+written: 2026-12-11 12:08:29
+units: natural log; state/ramp = log effect beyond the elongation prediction (multiplicative)
+coordinates: offsets = codons from the A site (E -2, P -1, A 0); states anchored on the P-site codon
+centring: aa/syn/pair/motif weighted sum-to-zero (frequency in fitted rows)
+model: LEAN (O1 gate): aa+syn per offset, 6 named Pro cells (class pair), PPP@-3/-2 and tunnel K/R, D/E motifs, start/stop states + ramps; strata elong (1019 libs, <=2 per study) and init_inhib (64 libs, states only)
+ORFik_commit: 8f430e1 (1.29.34)
+tech_rows: per-library end-bias coefficients of the pooled fit are not in this table: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v1_20261211/out/consensus_tech_endbias_per_library.fst
+atlas_dir: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v1_20261211
+snapshot: consensus:homo_sapiens rows only, tech_endbias rows dropped; copied 2026-12-11T12:17:23Z from /home/rstudio/livemount/Bio_data/references/homo_sapiens/dwell_model/v1_20261211/dwell_terms.fst (md5 9f32153adeeb4a8e85691320b30f5226)

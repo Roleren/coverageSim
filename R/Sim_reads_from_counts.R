@@ -423,6 +423,9 @@ simNGScoverage <- function(simGenome,
   # Offsets are relative to the A site; the decoding site of the codon table is the A site for simulated RPFs with
   # site_reference "a_site" (resolve_seq_bias() picks the same table), else the P site (A = P + 1).
   dwell_a_shift <- if (fragment_mode == "simulated_rpf" && fragment_geometry$site_reference == "a_site") 0L else 1L
+  # Opt-in unified dwell model (seq_bias "dwell_terms"): run checks and per-library draws (NULL without a spread table).
+  dwell_terms_check_options(seq_bias, codon_dwell)
+  dwell_terms_run <- dwell_terms_run_setup(seq_bias, colData(count_table), colnames(count_table))
   # 3. Read the sequences and attach a weight to every position.
   sequence_table_controller()
   # Opt-in 3'UTR features (utr3_options(), S10): drawn once per run, shared by all libraries.
@@ -433,6 +436,7 @@ simNGScoverage <- function(simGenome,
     data.table::fwrite(utr3_run$features, file.path(out_dir, "utr3_features.tsv"), sep = "\t")
   }
   write_codon_dwell_profiles(codon_dwell, out_dir)
+  write_dwell_terms_record(seq_bias, out_dir)
   # Opt-in mappability mask and gene-level frame variation (2026-11-30): run-level masks and truth tables.
   mappability_masks <- mappability_run_masks(environment(), regionsToSample, simGenome["genome"], dwell_a_shift)
   write_mappability_truth(mappability_masks, out_dir)
@@ -664,6 +668,12 @@ nt_coverage_all_regions <- function(count_table_regions, libClass,
                                           get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
                                           colnames(count_table_regions),
                                           get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 0L))
+        # Opt-in unified dwell model library draws (dwell_terms spread): exp(eta_library - eta_consensus) per codon.
+        udm_f <- dwell_terms_library_factors(get0("dwell_terms_run", envir = env, inherits = FALSE),
+                                             get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
+                                             colnames(count_table_regions),
+                                             get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 1L))
+        if (!is.null(udm_f)) dwell$factors <- if (is.null(dwell$factors)) udm_f else Map(`*`, dwell$factors, udm_f)
         # Opt-in layers (study_profile_options(), frame_variation_options(), mappability_options()); NULL when off.
         hier_layers <- hier_layers_for_region(
           region, count_table_regions,
