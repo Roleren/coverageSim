@@ -1,5 +1,26 @@
 # coverageSim (development version)
 
+* **Default switch (2026-12-16): `seq_bias = "AUTO"` is now the unified dwell model v2** (Håkon 2026-12-11: the
+  R1-R10 single-site table is retired as default). `"AUTO"` resolves to `load_dwell_terms()`: the shipped human
+  consensus `inst/extdata/dwell_terms_homo_sapiens_v2_20261211.csv.gz` (full model: aa + syn per offset -10..+5, all 9
+  pair blocks, PPP / tunnel motifs, start / stop states incl. `#-1`, ramps; 1,019 elong + 64 init_inhib libraries) with
+  its spread table `dwell_terms_spread_homo_sapiens_v2_20261211.csv.gz` (study / library draws; 5,410 libraries, 607
+  studies). Mouse: `options(coverageSim.dwell_terms = list(organism = "mus_musculus"))` loads
+  `dwell_terms_mus_musculus_v2_20261214.csv.gz` (813 + 28 libraries) and its spread (4,734 libraries, 404 studies).
+  Builder: `analysis/R/build_dwell_terms_snapshots.R`. The v1 (lean) human snapshot is removed.
+  - Old -> new: `"AUTO"` = `load_seq_bias(type = "aa_codon")` -> dwell_terms v2 human + spread;
+    `options(coverageSim.dwell_terms)` NULL = off -> NULL = on (FALSE = off: `"AUTO"` is the retired table again, for
+    reproducing earlier runs); `load_dwell_terms(spread = NULL)` -> `spread = "auto"` (the spread table that belongs to
+    the table; `FALSE` / `NULL` = consensus only, `TRUE` = required).
+  - Presets: realistic, noisy and the multistudy sketch switch the S12 `codon_dwell_options(global, study_dwell)`
+    layers off (the model and its spread carry them; tissue groups and peaky libraries stay); clean uses the
+    consensus profile without study / library draws (`coverageSim.dwell_terms = list(spread = FALSE)`, merged into a
+    user setting). Preset descriptions name the model.
+  - Behaviour change: simulated coverage changes for every run that used `"AUTO"` (codon weights now with -10..+5
+    context, pairs, motifs, start / stop states; no sharpening or codon smoothing; `codon_bias_options(start_ratio,
+    stop_ratio, pp_stall, pro_run)` ignored with a message; per-library deviations from the spread table). Same seed,
+    different numbers; the validation numbers in `docs/PRESETS.md` were measured before the switch.
+
 * Unified dwell model as an opt-in codon-weight source (draft, branch feature/unified-dwell-terms, 2026-12-11; plan
   claude-megafst unified_dwell_plan_20261211/PLAN.md sections 1.1 and 2, decisions D-a..D-g approved by Håkon).
   Default behaviour is unchanged: `seq_bias = "AUTO"` still resolves to `load_seq_bias(type = "aa_codon")` unless

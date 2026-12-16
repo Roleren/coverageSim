@@ -111,6 +111,9 @@ test_that("human preset: background ACF, Pro-Pro stall profile and Pro-run deple
 })
 
 test_that("simNGScoverage passes codons to the S13 layers", {
+  # S13 pro_run acts on the single-site table path; the dwell_terms default (2026-12-16) ignores it by design (D-b:
+  # the Pro-Pro cells and the PPP motif carry it), so this test pins the retired path
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   set.seed(77)
   genome_dir <- tempfile("s13-genome-"); exp_dir <- tempfile("s13-exp-"); out_dir <- tempfile("s13-out-")
   dir.create(genome_dir); dir.create(exp_dir); dir.create(out_dir)

@@ -48,6 +48,8 @@ capture_shifts <- function(expr) {
 }
 
 test_that("resolve_seq_bias resolves 'AUTO' by fragment_mode and site_reference, and passes everything else through", {
+  # the retired single-site table path ("AUTO" before 2026-12-16; default is now the dwell_terms model)
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   # codon level since 2026-12-10: amino-acid effect x codon-within-amino-acid deviation
   expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "a_site"), load_seq_bias(type = "aa_codon", shift = "a-site"))
   expect_equal(resolve_seq_bias("AUTO", "simulated_rpf", "p_site"), load_seq_bias(type = "aa_codon", shift = "p-site"))
@@ -62,6 +64,8 @@ test_that("resolve_seq_bias resolves 'AUTO' by fragment_mode and site_reference,
 })
 
 test_that("simNGScoverage() defaults seq_bias to match fragment_geometry$site_reference in simulated_rpf mode", {
+  # the retired single-site table path ("AUTO" before 2026-12-16; default is now the dwell_terms model)
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   fixture <- seq_bias_matching_fixture()
   captured <- capture_shifts({
     run_seq_bias_matching_experiment(fixture)
@@ -83,6 +87,8 @@ test_that("simNGScoverage() defaults seq_bias to match fragment_geometry$site_re
 })
 
 test_that("the deprecated 'physical' fragment_mode alias resolves seq_bias like simulated_rpf", {
+  # the retired single-site table path ("AUTO" before 2026-12-16; default is now the dwell_terms model)
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   fixture <- seq_bias_matching_fixture()
   captured <- capture_shifts(
     suppressWarnings(run_seq_bias_matching_experiment(
@@ -94,6 +100,8 @@ test_that("the deprecated 'physical' fragment_mode alias resolves seq_bias like 
 })
 
 test_that("legacy_point mode keeps the historical P-site default regardless of site_reference", {
+  # the retired single-site table path ("AUTO" before 2026-12-16; default is now the dwell_terms model)
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   # fragment_geometry$site_reference only affects simulated_rpf's physical
   # fragment placement; legacy_point never builds fragments, so a missing
   # seq_bias there must not change just because fragment_geometry's own
@@ -108,6 +116,8 @@ test_that("legacy_point mode keeps the historical P-site default regardless of s
 })
 
 test_that("a wrapper redeclaring its own seq_bias = 'AUTO' default still auto-selects correctly", {
+  # the retired single-site table path ("AUTO" before 2026-12-16; default is now the dwell_terms model)
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   # Unlike a missing()-based check, identical(seq_bias, "AUTO") composes
   # through wrapper functions: forwarding an explicit "AUTO" still triggers
   # auto-selection, because the check is by value, not by call-site presence.

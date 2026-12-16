@@ -96,12 +96,22 @@ preset_end_bias <- function(name, end_bias = TRUE) {
 preset_codon_dwell <- function(name, codon_dwell = TRUE) {
   if (!isTRUE(codon_dwell) || name == "clean") return(list())
   dw <- codon_dwell_preset("human")
-  # Unified dwell model path (options(coverageSim.dwell_terms) set BEFORE the preset is built): the context dwell,
-  # study and library deviations come from the dwell_terms table and its spread table, so the S12 global / study
-  # layers are off; tissue groups and peaky libraries stay (peaky power on the elongation part only).
-  if (!is.null(dwell_terms_option())) dw <- utils::modifyList(dw, list(global = "none", study_dwell = FALSE))
+  # Unified dwell model path (the "AUTO" default since 2026-12-16, unless options(coverageSim.dwell_terms = FALSE) is
+  # set BEFORE the preset is built): the context dwell, study and library deviations come from the dwell_terms table
+  # and its spread table, so the S12 global / study layers are off; tissue groups and peaky libraries stay (peaky power
+  # on the elongation part only).
+  if (dwell_terms_active()) dw <- utils::modifyList(dw, list(global = "none", study_dwell = FALSE))
   if (name == "noisy") dw <- utils::modifyList(dw, list(peaky_power = 1.6, peaky_var_ratio = 2.5, peaky_default = TRUE))
   list(coverageSim.codon_dwell = dw)
+}
+
+# Unified dwell model in the clean preset: the consensus profile only (no study / library draws from the spread table),
+# keeping whatever else options(coverageSim.dwell_terms) selects (organism, path, ...). Nothing when the path is off.
+preset_dwell_terms_consensus <- function() {
+  o <- getOption("coverageSim.dwell_terms", NULL)
+  if (isFALSE(o) || is_dwell_terms(o)) return(list())
+  o <- if (is.null(o) || isTRUE(o)) list() else if (is.character(o)) list(path = o) else o
+  list(coverageSim.dwell_terms = utils::modifyList(o, list(spread = FALSE)))
 }
 
 # End of a preset description: the optional end-bias and codon dwell parts, comma-separated, then a full stop.
@@ -110,9 +120,14 @@ preset_description_extras <- function(name, end_bias, codon_dwell) {
     if (isTRUE(end_bias)) switch(name,
       realistic = "read-end biases of circularization libraries digested with RNase I",
       noisy = "read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T"),
-    if (isTRUE(codon_dwell)) switch(name,
-      realistic = "codon dwell model codon_dwell_preset('human') (per codon and ribosome position, study and library deviations)",
-      noisy = "codon dwell model codon_dwell_preset('human') with every library peaky (power 1.6, variance ratio 2.5)"))
+    if (isTRUE(codon_dwell)) {
+      if (dwell_terms_active()) switch(name,
+        realistic = "unified dwell model v2 (seq_bias 'AUTO', study and library draws from its spread table)",
+        noisy = "unified dwell model v2 (seq_bias 'AUTO', study and library draws from its spread table) with every library peaky (power 1.6, variance ratio 2.5)")
+      else switch(name,
+        realistic = "codon dwell model codon_dwell_preset('human') (per codon and ribosome position, study and library deviations)",
+        noisy = "codon dwell model codon_dwell_preset('human') with every library peaky (power 1.6, variance ratio 2.5)")
+    })
   paste0(if (length(parts)) paste0(", ", paste(parts, collapse = ", ")), ".")
 }
 
@@ -163,7 +178,10 @@ with_end_bias <- function(settings, end_bias_fields) {
 #' @param codon_dwell logical (default TRUE since 2026-12-09): the codon dwell model
 #'  (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 #'  "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
-#'  2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.
+#'  2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09. With the unified dwell model (the
+#'  \code{seq_bias = "AUTO"} default since 2026-12-16, \code{\link{load_dwell_terms}}) the S12 global / study layers
+#'  are off (the model and its spread table carry the context dwell and the study / library deviations); tissue
+#'  groups and peaky libraries stay. "clean" then uses the consensus profile without study / library draws.
 #' @param protocol_mix logical (default TRUE), "realistic_heterogeneous_multistudy" only (with
 #'  \code{end_bias = TRUE}): each study (\code{colData(count_table)$study}) draws its library method and nuclease from
 #'  the mix behind the shipped end-bias tables (\code{\link{protocol_mix_observed}()}: circularization 0.50, dual
@@ -245,9 +263,10 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "28-29 nt) with a frame-keeping narrow RNase kernel, codon layer human_v2 turned down (pauses,",
                           "contrast and residual field at half strength), weak 3'UTR layer, low gene dispersion, 98% CDS",
                           "reads, no spikes, no multimapping."),
-      options = list(coverageSim.codon_bias = codon_bias_preset("clean"),
-                     coverageSim.utr3 = utils::modifyList(utr3_preset("human"),
-                                                          list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
+      options = c(list(coverageSim.codon_bias = codon_bias_preset("clean"),
+                       coverageSim.utr3 = utils::modifyList(utr3_preset("human"),
+                                                            list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
+                  preset_dwell_terms_consensus()),
       genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
       regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008)),
@@ -261,8 +280,9 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                           "median lengths) and a narrow RNase kernel (frame 0 ~0.9 like the ultraperiodic human libraries),",
                           "mild codon dwell without pauses or residual field, low gene dispersion, 98% CDS reads, no spikes,",
                           "no multimapping."),
-      options = list(coverageSim.codon_bias = codon_bias_preset("clean_legacy"),
-                     coverageSim.utr3 = list()),
+      options = c(list(coverageSim.codon_bias = codon_bias_preset("clean_legacy"),
+                       coverageSim.utr3 = list()),
+                  preset_dwell_terms_consensus()),
       genome = list(length_model = "human", max_uorfs = 1, uorf_count_probs = human_uorf_count_probs(), on_infeasible = "warning"),
       count_tables = list(dispMeanRel = function(x) 1 / x + 0.001),
       regions = list(region_proportion = regions_with(0.006, 0.98, 0.006, 0.008)),

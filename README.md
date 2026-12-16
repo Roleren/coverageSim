@@ -288,7 +288,10 @@ an additional artifact table links every added record to its source molecule.
 
 The six items of the bias-overview workbook map to package behavior as follows:
 
-1. The default sequence profile is the motif-wise median of R1--R10.
+1. The default sequence profile (`seq_bias = "AUTO"`, since 2026-12-16) is the unified dwell model v2
+   (`load_dwell_terms()`: human consensus snapshot with its study / library spread; mouse with
+   `options(coverageSim.dwell_terms = list(organism = "mus_musculus"))`). The former default, the motif-wise
+   median of R1--R10, is reachable with `options(coverageSim.dwell_terms = FALSE)`.
 2. Separate 5-prime and 3-prime end preferences can be supplied or learned.
 3. DMN roughness, residual codon autocorrelation and spike/gap QC are learned.
 4. Leader/CDS/trailer/uORF proportions are learned with explicit overlap rules.
@@ -299,4 +302,4 @@ The six items of the bias-overview workbook map to package behavior as follows:
 
 ## Shipped data tables
 
-`inst/extdata/` holds the codon, amino-acid, dwell, geometry, isoform and end-bias tables the simulator reads. `inst/extdata/rnase_bias_human.csv` (per-frame RNase bias estimates of R1--R10) is reference data that no function reads; the RNase blur is the numeric `rnase_bias` kernel argument of `simNGScoverage()`.
+`inst/extdata/` holds the unified dwell model snapshots (`dwell_terms_<organism>_<version>.csv.gz` + README + spread), the codon, amino-acid, dwell, geometry, isoform and end-bias tables the simulator reads. `inst/extdata/rnase_bias_human.csv` (per-frame RNase bias estimates of R1--R10) is reference data that no function reads; the RNase blur is the numeric `rnase_bias` kernel argument of `simNGScoverage()`.

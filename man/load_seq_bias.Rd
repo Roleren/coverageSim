@@ -16,7 +16,8 @@ load_seq_bias(
 \code{"codon"} gives one weight per triplet; \code{"AA"} pools the triplets
 that code for the same amino acid, which is steadier when a library is small
 but cannot distinguish synonymous codons. \code{"aa_codon"} (the table of
-\code{simNGScoverage(seq_bias = "AUTO")}) is codon level
+\code{simNGScoverage(seq_bias = "AUTO")} until 2026-12-16; now only with
+\code{options(coverageSim.dwell_terms = FALSE)}, see \code{\link{load_dwell_terms}}) is codon level
 built as amino-acid effect + codon-within-amino-acid deviation: every codon
 gets the weight of its amino acid from the \code{"AA"} table times
 \code{exp(d)}, where \code{d} is the codon's log weight in the \code{"codon"}

@@ -23,7 +23,16 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 
 Region shares are drawn multinomially per gene in every preset (`simCountTablesRegions(sampling = "MN")`).
 
-Codon layer base table: `simNGScoverage(seq_bias = "AUTO")` resolves to
+Codon layer base table (since 2026-12-16): `simNGScoverage(seq_bias = "AUTO")` resolves to the unified dwell model
+v2 (`load_dwell_terms()`: shipped human consensus `v2_20261211` with its spread table; mouse `v2_20261214` with
+`options(coverageSim.dwell_terms = list(organism = "mus_musculus"))`): amino acid + codon per offset -10..+5, pair
+cells, PPP / tunnel motifs, start / stop states and ramps, with study / library draws from the spread table in
+realistic and noisy and the consensus profile only in clean. On this path the S12 global / study layers of the codon
+dwell model are off (tissue groups and peaky libraries stay), `codon_bias_options(start_ratio, stop_ratio, pp_stall,
+pro_run)` are ignored (the state rows, Pro-Pro cells and PPP motif carry them), and sharpening / codon smoothing are
+off. The validation numbers on this page were measured before the switch.
+
+Before 2026-12-16 (now `options(coverageSim.dwell_terms = FALSE)`) "AUTO" resolved to
 `load_seq_bias(type = "aa_codon")`, a codon-level table (61 sense codons, the stop codons and the start / start + 1 /
 stop - 1 markers): each codon's weight is its amino acid's weight from the amino-acid table times its deviation from
 the synonymous codons in the codon table (log weight minus the mean log weight of its synonymous codons). The

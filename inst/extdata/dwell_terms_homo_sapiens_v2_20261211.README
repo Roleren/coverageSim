@@ -1,0 +1,19 @@
+organism: homo_sapiens
+version: v2_20261211
+model_version: udm-1.0.0
+ORFik: 1.29.37
+written: 2026-12-11 14:57:56
+units: natural log; state/ramp = log effect beyond the elongation prediction (multiplicative)
+coordinates: offsets = codons from the A site (E -2, P -1, A 0); states anchored on the P-site codon
+centring: aa/syn/pair/motif weighted sum-to-zero (frequency in fitted rows)
+model: FULL: aa+syn per offset, 9 pure pair blocks (ridge), PPP@-3/-2 + tunnel K/R, D/E motifs, start/stop states incl. #-1 + ramps; library fits: block, named Pro cell and motif amplitudes
+libraries_elong: 1019
+libraries_init_inhib: 64
+pair_lambda_grid: 0.003,0.01,0.03,0.1,0.3,1
+named_cells: E-P:P-P,E-P:P-G,E-P:P-D,E-P:P-E,P-A:P-P,E-A:P-P
+ORFik_commit: 93c7894 (1.29.35)
+atlas_dir: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_20261211
+tech_rows: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_20261211/out/consensus_tech_endbias_per_library.fst
+annotation: codon dwell atlas CDS set (atlas/inputs/cds.rds), GRCh38, Ensembl 108 transcripts for #-1
+snapshot: consensus:homo_sapiens rows only, tech rows dropped; copied 2026-12-16T12:10:33Z from /home/rstudio/livemount/Bio_data/references/homo_sapiens/dwell_model/v2_20261211/dwell_terms.fst (md5 f96941c859b2ad9ee68f0a28234738f4)
+spread: dwell_terms_spread_homo_sapiens_v2_20261211.csv.gz from /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_refresh_20261214/out/dwell_terms_spread.fst (md5 22515bc33262dd366a7edad3ecd69722; ORFik dwell_terms_spread() over the elong library fits, study = BioProject; 5410 libraries, 607 studies)

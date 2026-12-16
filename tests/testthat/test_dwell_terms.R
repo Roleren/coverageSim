@@ -125,10 +125,11 @@ test_that("dwell_terms path: no smoothing / sharpening, start and stop ratios ig
   expect_equal(site / sum(site), alpha[[1]] / sum(alpha[[1]]), tolerance = 1e-8)
 })
 
-test_that("seq_bias AUTO is unchanged without the option; option or 'dwell_terms' select the new path", {
-  withr::local_options(coverageSim.dwell_terms = NULL)
+test_that("seq_bias AUTO: dwell_terms by default, the retired table only with the option FALSE", {
+  withr::local_options(coverageSim.dwell_terms = FALSE)
   auto <- resolve_seq_bias("AUTO", "simulated_rpf", "p_site")
   expect_true(is.data.frame(auto) && all(c("seqs", "alpha") %in% names(auto)))
+  expect_false(dwell_terms_active())
   f <- udm_write_toy(withr::local_tempdir())
   withr::local_options(coverageSim.dwell_terms = list(path = f, seed = 3L))
   r <- resolve_seq_bias("AUTO", "simulated_rpf", "p_site")
@@ -171,9 +172,9 @@ test_that("library draws: study-shared, library-specific, amplitudes scale pair 
                  dwell_eta_vectors(dt$terms, list(c("ATG", "AAA", "AAA", "TAA")))[[1]])
 })
 
-test_that("the shipped human snapshot (when present) loads with consensus rows only", {
+test_that("the shipped human snapshot loads with consensus rows only", {
   snaps <- dwell_terms_snapshots("homo_sapiens")
-  skip_if(!length(snaps), "no dwell_terms snapshot shipped")
+  expect_true(length(snaps) >= 1L)
   dt <- load_dwell_terms("homo_sapiens")
   expect_equal(dt$scope, "consensus:homo_sapiens")
   expect_true(all(c("aa", "syn", "state") %in% dt$terms$term_class))
@@ -219,7 +220,9 @@ test_that("review 20261211: presets switch off the S12 global / study layers on 
   expect_equal(p$global, "none"); expect_false(p$study_dwell)
   n <- coverageSim:::preset_codon_dwell("noisy")$coverageSim.codon_dwell
   expect_equal(n$global, "none"); expect_equal(n$peaky_power, 1.6)
-  options(coverageSim.dwell_terms = NULL)
+  options(coverageSim.dwell_terms = NULL)      # the default: dwell_terms on
+  expect_equal(coverageSim:::preset_codon_dwell("realistic")$coverageSim.codon_dwell$global, "none")
+  options(coverageSim.dwell_terms = FALSE)     # retired path: the S12 layers as before 2026-12-16
   expect_equal(coverageSim:::preset_codon_dwell("realistic")$coverageSim.codon_dwell$global, "h1")
 })
 
@@ -228,4 +231,115 @@ test_that("review 20261211: peaky power leaves the state factor unchanged on the
   # elongation part (x / state) squared, states kept: 4 -> 4, 2 -> 4, 3 -> 3
   expect_equal(coverageSim:::peaky_weights(c(4, 1, 2), 2), c(16, 1, 4))
   expect_equal(x / x[2], c(4, 1, 4, 1, 3), tolerance = 1e-8)
+})
+
+# ---- v2 default switch (2026-12-16) --------------------------------------------------------------------------------
+
+udm_v2_expect <- function(dt, org, version) {
+  expect_true(is_dwell_terms(dt))
+  expect_equal(dt$organism, org)
+  expect_equal(dt$scope, paste0("consensus:", org))
+  expect_equal(basename(dt$source), paste0("dwell_terms_", org, "_", version, ".csv.gz"))
+  expect_equal(dt$header$version, version)
+  expect_equal(dt$model_version, "udm-1.0.0")
+  expect_match(dt$header$model, "^FULL")
+  expect_equal(dt$window, "w10_5"); expect_equal(dt$stratum, "elong")
+  n <- table(dt$terms$term_class)
+  # full model v2: 9 pair blocks x 400 cells, aa 16 offsets x 20, syn, 8 motif rows, states incl. #-1, ramps
+  expect_equal(as.integer(n[["pair"]]), 3600L); expect_equal(as.integer(n[["aa"]]), 320L)
+  expect_equal(as.integer(n[["syn"]]), 976L); expect_equal(as.integer(n[["motif"]]), 8L)
+  expect_equal(length(unique(dt$terms[term_class == "pair"]$site)), 9L)
+  expect_true(any(startsWith(dt$terms[term_class == "state"]$term, "#-1:")))
+  expect_true(all(dt$terms$stratum == "elong"))
+  expect_false(any(startsWith(dt$terms$term_class, "tech")))
+  # the spread table that belongs to the snapshot is loaded by default
+  expect_false(is.null(dt$spread))
+  expect_true(all(c("aa", "syn", "state", "ramp", "amplitude") %in% dt$spread$term_class))
+  expect_true(all(dt$spread[term_class %in% c("aa", "syn")]$sd_study >= 0, na.rm = TRUE))
+  e <- dwell_eta(dt, c(x = "ATGAAACCCGGGCCCCCCCCCAAAGAATTTTAA"))
+  expect_true(all(is.finite(e$eta)))
+  expect_true(any(e$dw_pair != 0)); expect_true(any(e$dw_state != 0))
+}
+
+test_that("defaults load the v2 tables: human v2_20261211 and mouse v2_20261214, each with its spread", {
+  hs <- load_dwell_terms()                       # organism default: human
+  udm_v2_expect(hs, "homo_sapiens", "v2_20261211")
+  udm_v2_expect(load_dwell_terms("human"), "homo_sapiens", "v2_20261211")
+  mm <- load_dwell_terms("mus_musculus")
+  udm_v2_expect(mm, "mus_musculus", "v2_20261214")
+  udm_v2_expect(load_dwell_terms("mouse"), "mus_musculus", "v2_20261214")
+  # the two organisms are different fits
+  k <- c("term_class", "term")
+  m <- merge(hs$terms[term_class %in% c("aa", "syn")], mm$terms[term_class %in% c("aa", "syn")], by = k)
+  expect_equal(nrow(m), 1296L)
+  expect_false(isTRUE(all.equal(m$estimate.x, m$estimate.y)))
+  expect_gt(stats::cor(m$estimate.x, m$estimate.y), 0.7)   # conserved elongation, not identical
+  # the retired v1 (lean) snapshot is no longer shipped
+  expect_false(any(grepl("_v1_", dwell_terms_snapshots("homo_sapiens"))))
+  # spread = FALSE / NULL: consensus only; TRUE on a file without a spread table: error
+  expect_null(load_dwell_terms("mouse", spread = FALSE)$spread)
+  expect_null(load_dwell_terms("mouse", spread = NULL)$spread)
+  f <- udm_write_toy(withr::local_tempdir())
+  expect_null(load_dwell_terms("human", path = f)$spread)
+  expect_error(load_dwell_terms("human", path = f, spread = TRUE), "no dwell_terms spread")
+})
+
+test_that("seq_bias AUTO resolves to the v2 snapshots by default (human) and with the organism option (mouse)", {
+  withr::local_options(coverageSim.dwell_terms = NULL)
+  expect_true(dwell_terms_active())
+  for (site in c("p_site", "a_site")) {
+    r <- resolve_seq_bias("AUTO", "simulated_rpf", site)
+    udm_v2_expect(r, "homo_sapiens", "v2_20261211")
+  }
+  udm_v2_expect(resolve_seq_bias("AUTO", "legacy_point", "p_site"), "homo_sapiens", "v2_20261211")
+  withr::local_options(coverageSim.dwell_terms = TRUE)
+  udm_v2_expect(resolve_seq_bias("AUTO", "simulated_rpf", "p_site"), "homo_sapiens", "v2_20261211")
+  withr::local_options(coverageSim.dwell_terms = list(organism = "mus_musculus"))
+  udm_v2_expect(resolve_seq_bias("AUTO", "simulated_rpf", "p_site"), "mus_musculus", "v2_20261214")
+  withr::local_options(coverageSim.dwell_terms = list(organism = "mus_musculus", spread = FALSE))
+  r <- resolve_seq_bias("AUTO", "simulated_rpf", "p_site")
+  expect_equal(r$organism, "mus_musculus"); expect_null(r$spread)
+})
+
+test_that("presets with the default: S12 layers off, clean takes the consensus without spread", {
+  withr::local_options(coverageSim.dwell_terms = NULL)
+  cl <- simulation_preset("clean")
+  expect_identical(cl$options$coverageSim.dwell_terms, list(spread = FALSE))
+  expect_identical(simulation_preset("clean", clean_model = "legacy")$options$coverageSim.dwell_terms,
+                   list(spread = FALSE))
+  withr::with_options(cl$options, {
+    r <- resolve_seq_bias("AUTO", "simulated_rpf", "a_site")
+    expect_equal(r$organism, "homo_sapiens"); expect_null(r$spread)
+  })
+  re <- simulation_preset("realistic")
+  expect_null(re$options$coverageSim.dwell_terms)
+  expect_equal(re$options$coverageSim.codon_dwell$global, "none")
+  expect_false(re$options$coverageSim.codon_dwell$study_dwell)
+  expect_match(re$description, "unified dwell model v2")
+  # a user organism choice survives the clean preset
+  withr::local_options(coverageSim.dwell_terms = list(organism = "mus_musculus"))
+  expect_identical(simulation_preset("clean")$options$coverageSim.dwell_terms,
+                   list(organism = "mus_musculus", spread = FALSE))
+  # retired path: clean adds nothing, realistic keeps the S12 layers
+  withr::local_options(coverageSim.dwell_terms = FALSE)
+  expect_null(simulation_preset("clean")$options$coverageSim.dwell_terms)
+  expect_equal(simulation_preset("realistic")$options$coverageSim.codon_dwell$global, "h1")
+})
+
+test_that("simNGScoverage default run uses the human v2 snapshot with library draws (record)", {
+  set.seed(79)
+  genome_dir <- withr::local_tempdir("udm2-genome-"); exp_dir <- withr::local_tempdir("udm2-exp-")
+  out_dir <- withr::local_tempdir("udm2-out-")
+  sg <- suppressWarnings(simGenome(n = 3, out_dir = genome_dir, max_uorfs = 0, cds_length = rep(900, 3),
+                                   export_txdb = TRUE))
+  cds <- ORFik::loadRegion(sg["txdb"], "cds")
+  ct <- simCountTables(cds, libtypes = "RFP", print_statistics = FALSE, plot_PCA = FALSE, interceptMean = 9,
+                       replicates = 1)
+  rt <- simCountTablesRegions(ct, regionsToSample = "cds")
+  withr::local_options(coverageSim.dwell_terms = NULL, coverageSim.codon_dwell = NULL, coverageSim.codon_bias = NULL)
+  suppressMessages(simNGScoverage(sg, rt, out_dir = out_dir, exp_name = basename(out_dir), exp_save_dir = exp_dir,
+                                  validate = FALSE))
+  rec <- data.table::fread(file.path(out_dir, "dwell_terms_used.tsv"))
+  expect_equal(basename(rec$source), "dwell_terms_homo_sapiens_v2_20261211.csv.gz")
+  expect_equal(rec$header_version, "v2_20261211"); expect_true(rec$spread)
 })

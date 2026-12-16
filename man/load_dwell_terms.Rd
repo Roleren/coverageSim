@@ -11,7 +11,7 @@ load_dwell_terms(
   scope = NULL,
   stratum = c("elong", "init_inhib"),
   window = "w10_5",
-  spread = NULL,
+  spread = "auto",
   root = "~/livemount/Bio_data/references"
 )
 }
@@ -28,8 +28,12 @@ load_dwell_terms(
 
 \item{window}{"w10_5" (default, offsets -10..+5) or "EPA".}
 
-\item{spread}{NULL, or a \code{dwell_terms_spread()} table (data.frame or .fst / .csv(.gz) path; columns window,
-term_class, term, sd_study, sd_library, amp_sd_study, amp_sd_library) for per-study / per-library draws.}
+\item{spread}{"auto" (default): the spread table that belongs to the dwell_terms table (shipped
+\code{dwell_terms_spread_<organism>_<version>.csv.gz} next to a snapshot, \code{dwell_terms_spread.fst} in a
+version folder), none if there is none; \code{TRUE}: the same, error if there is none; \code{NULL} or
+\code{FALSE}: no spread (every library gets the consensus profile); or a \code{dwell_terms_spread()} table
+(data.frame or .fst / .csv(.gz) path; columns window, term_class, term, sd_study, sd_library, amp_sd_study,
+amp_sd_library) for per-study / per-library draws.}
 
 \item{root}{references root of the server.}
 }
@@ -47,8 +51,14 @@ Reads the consensus \code{dwell_terms} of an organism (ORFik \code{dwell_terms_m
  \item \code{version}: \code{<root>/<organism>/dwell_model/<version>/dwell_terms.fst} (\code{"current"} is the
   validated release pointer; the real folder is recorded);
  \item the snapshot shipped in \code{inst/extdata} (\code{dwell_terms_<organism>_<version>.csv.gz}, consensus rows
-  only, works off-server).
+  only, works off-server). Shipped: human \code{v2_20261211} and mouse \code{v2_20261214} (full model v2: aa +
+  syn per offset -10..+5, 9 pair blocks, PPP / tunnel motifs, start / stop states incl. \code{#-1}, ramps), each
+  with its spread table.
 }
+This is the default codon-weight source of \code{\link{simNGScoverage}} (\code{seq_bias = "AUTO"}) since
+2026-12-16: the shipped human v2 snapshot with its spread table, unless
+\code{options(coverageSim.dwell_terms = ...)} says otherwise (\code{list(organism = "mus_musculus")} for mouse,
+\code{FALSE} for the retired single-site tables).
 Rows kept: one scope (default \code{consensus:<organism>}); elongation classes (aa, syn, pair, motif, amplitude)
 from stratum \code{"elong"} and state / ramp rows from \code{stratum} (CHX and no-drug libraries are pooled in
 \code{"elong"}; harringtonine / lactimidomycin libraries use \code{"init_inhib"} states on the elongation rows);
@@ -57,7 +67,8 @@ named pair cells) and full pair blocks are read alike.
 }
 \examples{
 \dontrun{
-dt <- load_dwell_terms("homo_sapiens")                       # shipped snapshot
+dt <- load_dwell_terms("homo_sapiens")                       # shipped snapshot (+ its spread table)
+dm <- load_dwell_terms("mouse")                              # shipped mouse snapshot
 dt <- load_dwell_terms("homo_sapiens", version = "current")  # live server table
 head(dwell_eta(dt, c(orf1 = "ATGAAACCCGGGTTTTAA")))
 }

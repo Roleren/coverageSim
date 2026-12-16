@@ -45,7 +45,10 @@ strength with the non-templated 5' base); "clean" has none. FALSE: no read-end b
 \item{codon_dwell}{logical (default TRUE since 2026-12-09): the codon dwell model
 (\code{codon_dwell_preset("human")}, \code{\link{codon_dwell_options}}) in "realistic",
 "realistic_heterogeneous_multistudy" and "noisy"; noisy also marks every library peaky (power 1.6, variance ratio
-2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09.}
+2.5). "clean" has none. FALSE reproduces the presets before 2026-12-09. With the unified dwell model (the
+\code{seq_bias = "AUTO"} default since 2026-12-16, \code{\link{load_dwell_terms}}) the S12 global / study layers
+are off (the model and its spread table carry the context dwell and the study / library deviations); tissue
+groups and peaky libraries stay. "clean" then uses the consensus profile without study / library draws.}
 
 \item{uorf_counts}{"preset" (default): each preset's own uORF counts per gene (clean: cap 1; realistic: human
 distribution, cap 5; noisy: flatter, human^0.7). "realistic": every preset uses the realistic genome, so presets

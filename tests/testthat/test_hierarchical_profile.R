@@ -142,7 +142,10 @@ test_that("truth check: simulated reads recover the study alpha and the library 
   # study layer only: replicates of one study agree, studies differ with rho = 1 / (2 alpha + 1)
   withr::local_options(coverageSim.study_profile = study_profile_options("gamma", alpha = 1.3, corr_length = 0,
                                                                          study_unit = "condition"),
-                       coverageSim.frame_variation = NULL, coverageSim.mappability = NULL)
+                       coverageSim.frame_variation = NULL, coverageSim.mappability = NULL,
+                       # dwell_terms default (2026-12-16): consensus codon weights, no spread-table library draws, so
+                       # only the hierarchical profile layer varies between libraries
+                       coverageSim.dwell_terms = list(spread = FALSE))
   s <- hp_simulate(n = 30, interceptMean = 12)
   libs <- sort(unique(s$counts$library))
   expect_equal(libs, c("RFP_A_1", "RFP_A_2", "RFP_B_1", "RFP_B_2"))
@@ -170,7 +173,8 @@ test_that("truth check: simulated reads recover the study alpha and the library 
   expect_gt(stats::median(ab[, stats::cor(log(y.x / y.y), log(fa / fb)), by = transcript_id]$V1), 0.85)
 
   # library layer only: replicates differ with rho = 1 / (2 alpha_lib + 1)
-  withr::local_options(coverageSim.study_profile = study_profile_options("none", library_alpha = 6))
+  withr::local_options(coverageSim.study_profile = study_profile_options("none", library_alpha = 6),
+                       coverageSim.dwell_terms = list(spread = FALSE))
   s2 <- hp_simulate(n = 30, conditions = "A", replicates = 2, seed = 6, interceptMean = 12)
   rho_rep <- pair_rho(s2$counts, "RFP_A_1", "RFP_A_2")
   expect_equal((1 / rho_rep - 1) / 2, 6, tolerance = 0.2)

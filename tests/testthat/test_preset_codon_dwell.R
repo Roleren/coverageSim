@@ -1,8 +1,10 @@
 # Codon dwell model in the presets (2026-12-09): realistic / multistudy get codon_dwell_preset("human"), noisy the same
-# with every library peaky (peaky_default); clean none; codon_dwell = FALSE gives the presets before.
+# with every library peaky (peaky_default); clean none; codon_dwell = FALSE gives the presets before. Since 2026-12-16
+# (dwell_terms default) the S12 global / study layers are off; with options(coverageSim.dwell_terms = FALSE) they are on.
 
 test_that("presets carry the codon dwell model; codon_dwell = FALSE removes only that", {
-  human <- codon_dwell_preset("human")
+  # with the unified dwell model default (2026-12-16) the S12 global / study layers are off in the presets
+  human <- utils::modifyList(codon_dwell_preset("human"), list(global = "none", study_dwell = FALSE))
   expect_identical(simulation_preset("realistic")$options$coverageSim.codon_dwell, human)
   expect_identical(simulation_preset("realistic_heterogeneous_multistudy")$options$coverageSim.codon_dwell, human)
   noisy <- simulation_preset("noisy")$options$coverageSim.codon_dwell

@@ -342,14 +342,15 @@ resolve_dmn_alpha_scale <- function(scale, seq_bias) {
 # check) this still works when a wrapper function redeclares its own
 # seq_bias = "AUTO" default and forwards it explicitly.
 resolve_seq_bias <- function(seq_bias, fragment_mode, site_reference) {
-  # Unified dwell model (opt-in, dwell_terms.R): seq_bias = "dwell_terms", a load_dwell_terms() object, or "AUTO" while
-  # options(coverageSim.dwell_terms) is set. Without the option "AUTO" is unchanged.
+  # Unified dwell model (dwell_terms.R): seq_bias = "dwell_terms", a load_dwell_terms() object, or "AUTO" (the default
+  # since 2026-12-16: shipped v2 snapshot + spread of options(coverageSim.dwell_terms), human unless set otherwise).
   if (is_dwell_terms(seq_bias)) return(seq_bias)
-  if (identical(seq_bias, "dwell_terms") || (identical(seq_bias, "AUTO") && !is.null(dwell_terms_option())))
+  if (identical(seq_bias, "dwell_terms") || (identical(seq_bias, "AUTO") && dwell_terms_active()))
     return(resolve_dwell_terms(seq_bias))
   if (!identical(seq_bias, "AUTO")) return(seq_bias)
-  # site_reference only governs simulated_rpf's physical fragment placement;
-  # every other fragment_mode keeps the historical P-site table.
+  # options(coverageSim.dwell_terms = FALSE): the retired single-site table (R1-R10 medians), for reproducing runs
+  # before 2026-12-16. site_reference only governs simulated_rpf's physical fragment placement; every other
+  # fragment_mode keeps the historical P-site table.
   shift <- if (fragment_mode == "simulated_rpf") site_reference else "p_site"
   # codon level (amino-acid effect + codon-within-amino-acid deviation, 2026-12-10; before: the "AA" table)
   load_seq_bias(type = "aa_codon", shift = gsub("_", "-", shift, fixed = TRUE))
@@ -1020,7 +1021,8 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
 #' \code{"codon"} gives one weight per triplet; \code{"AA"} pools the triplets
 #' that code for the same amino acid, which is steadier when a library is small
 #' but cannot distinguish synonymous codons. \code{"aa_codon"} (the table of
-#' \code{simNGScoverage(seq_bias = "AUTO")}) is codon level
+#' \code{simNGScoverage(seq_bias = "AUTO")} until 2026-12-16; now only with
+#' \code{options(coverageSim.dwell_terms = FALSE)}, see \code{\link{load_dwell_terms}}) is codon level
 #' built as amino-acid effect + codon-within-amino-acid deviation: every codon
 #' gets the weight of its amino acid from the \code{"AA"} table times
 #' \code{exp(d)}, where \code{d} is the codon's log weight in the \code{"codon"}

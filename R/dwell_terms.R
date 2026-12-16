@@ -1,4 +1,5 @@
-# Unified dwell model (ORFik dwell_terms) as a codon-weight source (opt-in, draft 2026-12-11).
+# Unified dwell model (ORFik dwell_terms) as the codon-weight source (opt-in 2026-12-11, default of seq_bias = "AUTO"
+# since 2026-12-16: full model v2, human and mouse snapshots in inst/extdata).
 #
 # One long table `dwell_terms` (ORFik >= 1.29.33, dwell_terms_model()) holds every codon-dwell input: amino acid +
 # codon-within-amino-acid per offset (-10..+5 from the A site), named pair cells and pair blocks, motifs (PPP, tunnel
@@ -7,7 +8,7 @@
 # test test_dwell_terms.R compares both when ORFik >= 1.29.33 is installed). Plan: claude-megafst
 # unified_dwell_plan_20261211/PLAN.md sections 1.1 and 2 (decisions D-a..D-g approved 2026-12-11).
 #
-# On this path (seq_bias = "dwell_terms", or "AUTO" with options(coverageSim.dwell_terms = ...)):
+# On this path (seq_bias = "dwell_terms", or "AUTO" unless options(coverageSim.dwell_terms = FALSE)):
 #   - the weight of a codon position is exp(eta) of the decoding-site ribosome (P site, or A site when a_shift = 0);
 #   - no ###/%%%/&&& tokens: start / stop states come from the ORF coordinates;
 #   - sharpening and the codon smoothing are off (D-a; the model already has -10..+5 context);
@@ -25,13 +26,25 @@ organism_dir_name <- function(organism) {
   switch(o, human = "homo_sapiens", mouse = "mus_musculus", yeast = "saccharomyces_cerevisiae", o)
 }
 
-# Bundled consensus snapshot(s) of an organism, newest version last.
+# Bundled consensus snapshot(s) of an organism, newest version last (by the v<major>_<yyyymmdd> version name).
 dwell_terms_snapshots <- function(organism) {
   dir <- system.file("extdata", package = "coverageSim")
   if (!nzchar(dir)) return(character(0))
-  f <- list.files(dir, pattern = paste0("^dwell_terms_", organism_dir_name(organism), "_.*\\.csv\\.gz$"),
+  f <- list.files(dir, pattern = paste0("^dwell_terms_", organism_dir_name(organism), "_v[0-9]+_.*\\.csv\\.gz$"),
                   full.names = TRUE)
-  sort(f)
+  v <- sub(".*_v([0-9]+)_([0-9]+).*$", "\\1 \\2", basename(f))
+  f[order(as.integer(sub(" .*", "", v)), sub(".* ", "", v))]
+}
+
+# The spread table that belongs to a dwell_terms file: dwell_terms_spread_<organism>_<version>.csv.gz next to a shipped
+# snapshot, dwell_terms_spread.fst / .csv(.gz) in a dwell_model/<version> folder; NULL when there is none.
+dwell_terms_spread_file <- function(file) {
+  b <- basename(file); d <- dirname(file)
+  cand <- if (grepl("^dwell_terms_.*_v[0-9]+_.*\\.csv\\.gz$", b) && !startsWith(b, "dwell_terms_spread_")) {
+    file.path(d, sub("^dwell_terms_", "dwell_terms_spread_", b))
+  } else file.path(d, c("dwell_terms_spread.fst", "dwell_terms_spread.csv.gz", "dwell_terms_spread.csv"))
+  cand <- cand[file.exists(cand)]
+  if (length(cand)) cand[1] else NULL
 }
 
 # "key: value" lines of a README / header sidecar.
@@ -47,8 +60,9 @@ read_dwell_table <- function(file) {
     if (!requireNamespace("fst", quietly = TRUE)) stop("reading ", file, " needs the fst package", call. = FALSE)
     return(data.table::as.data.table(fst::read_fst(file)))
   }
-  data.table::fread(file, na.strings = c("", "NA"), colClasses = list(character = c("offsets", "site", "level1",
-                                                                                    "level2")))
+  chr <- intersect(c("offsets", "site", "level1", "level2"), names(data.table::fread(file, nrows = 0L)))
+  data.table::fread(file, na.strings = c("", "NA"), integer64 = "double",
+                    colClasses = if (length(chr)) list(character = chr))
 }
 
 #' Load a unified dwell model table (dwell_terms)
@@ -61,8 +75,14 @@ read_dwell_table <- function(file) {
 #'  \item \code{version}: \code{<root>/<organism>/dwell_model/<version>/dwell_terms.fst} (\code{"current"} is the
 #'   validated release pointer; the real folder is recorded);
 #'  \item the snapshot shipped in \code{inst/extdata} (\code{dwell_terms_<organism>_<version>.csv.gz}, consensus rows
-#'   only, works off-server).
+#'   only, works off-server). Shipped: human \code{v2_20261211} and mouse \code{v2_20261214} (full model v2: aa +
+#'   syn per offset -10..+5, 9 pair blocks, PPP / tunnel motifs, start / stop states incl. \code{#-1}, ramps), each
+#'   with its spread table.
 #' }
+#' This is the default codon-weight source of \code{\link{simNGScoverage}} (\code{seq_bias = "AUTO"}) since
+#' 2026-12-16: the shipped human v2 snapshot with its spread table, unless
+#' \code{options(coverageSim.dwell_terms = ...)} says otherwise (\code{list(organism = "mus_musculus")} for mouse,
+#' \code{FALSE} for the retired single-site tables).
 #' Rows kept: one scope (default \code{consensus:<organism>}); elongation classes (aa, syn, pair, motif, amplitude)
 #' from stratum \code{"elong"} and state / ramp rows from \code{stratum} (CHX and no-drug libraries are pooled in
 #' \code{"elong"}; harringtonine / lactimidomycin libraries use \code{"init_inhib"} states on the elongation rows);
@@ -74,21 +94,26 @@ read_dwell_table <- function(file) {
 #' @param scope NULL (= \code{consensus:<organism>}) or a scope label of the table.
 #' @param stratum "elong" (default) or "init_inhib": stratum of the state rows.
 #' @param window "w10_5" (default, offsets -10..+5) or "EPA".
-#' @param spread NULL, or a \code{dwell_terms_spread()} table (data.frame or .fst / .csv(.gz) path; columns window,
-#'  term_class, term, sd_study, sd_library, amp_sd_study, amp_sd_library) for per-study / per-library draws.
+#' @param spread "auto" (default): the spread table that belongs to the dwell_terms table (shipped
+#'  \code{dwell_terms_spread_<organism>_<version>.csv.gz} next to a snapshot, \code{dwell_terms_spread.fst} in a
+#'  version folder), none if there is none; \code{TRUE}: the same, error if there is none; \code{NULL} or
+#'  \code{FALSE}: no spread (every library gets the consensus profile); or a \code{dwell_terms_spread()} table
+#'  (data.frame or .fst / .csv(.gz) path; columns window, term_class, term, sd_study, sd_library, amp_sd_study,
+#'  amp_sd_library) for per-study / per-library draws.
 #' @param root references root of the server.
 #' @return an object of class \code{coverageSim_dwell_terms}: a list with \code{terms} (data.table), \code{spread},
 #'  \code{header} (README fields), \code{source}, \code{md5}, \code{model_version}, \code{design_signature},
 #'  \code{organism}, \code{scope}, \code{stratum}, \code{window}.
 #' @examples
 #' \dontrun{
-#' dt <- load_dwell_terms("homo_sapiens")                       # shipped snapshot
+#' dt <- load_dwell_terms("homo_sapiens")                       # shipped snapshot (+ its spread table)
+#' dm <- load_dwell_terms("mouse")                              # shipped mouse snapshot
 #' dt <- load_dwell_terms("homo_sapiens", version = "current")  # live server table
 #' head(dwell_eta(dt, c(orf1 = "ATGAAACCCGGGTTTTAA")))
 #' }
 #' @export
 load_dwell_terms <- function(organism = "homo_sapiens", version = NULL, path = NULL, scope = NULL,
-                             stratum = c("elong", "init_inhib"), window = "w10_5", spread = NULL,
+                             stratum = c("elong", "init_inhib"), window = "w10_5", spread = "auto",
                              root = "~/livemount/Bio_data/references") {
   stratum <- match.arg(stratum)
   org <- organism_dir_name(organism)
@@ -128,6 +153,12 @@ load_dwell_terms <- function(organism = "homo_sapiens", version = NULL, path = N
   x <- x[keep]
   if (!any(x$term_class %in% c("aa", "syn"))) stop("no aa / syn rows for window '", window, "' in ", file, call. = FALSE)
   if (!any(x$term_class == "state")) warning("dwell_terms: no state rows for stratum '", stratum, "'", call. = FALSE)
+  if (isFALSE(spread)) spread <- NULL
+  if (isTRUE(spread) || identical(spread, "auto")) {
+    sf <- dwell_terms_spread_file(file)
+    if (is.null(sf) && isTRUE(spread)) stop("no dwell_terms spread table next to ", file, call. = FALSE)
+    spread <- sf
+  }
   if (!is.null(spread)) spread <- validate_dwell_spread(spread)
   structure(list(terms = x[], spread = spread, header = read_dwell_terms_header(header_file),
                  source = file, md5 = unname(tools::md5sum(file)), model_version = if (length(mv)) mv else NA_character_,
@@ -369,19 +400,26 @@ dwell_terms_draw_library <- function(dt, study, library, seed = 1L, study_scale 
 
 # ---- simulation wiring ---------------------------------------------------------------------------------------------
 
-# options(coverageSim.dwell_terms = ...): NULL (default, off), TRUE (shipped snapshot of the organism), a path, or a
-# list of load_dwell_terms() arguments plus study_scale / library_scale / seed for the library draws.
+# options(coverageSim.dwell_terms = ...): NULL (default since 2026-12-16) or TRUE: shipped human snapshot + spread; a
+# path; a list of load_dwell_terms() arguments (e.g. organism = "mus_musculus", spread = FALSE) plus study_scale /
+# library_scale / seed for the library draws; a load_dwell_terms() object; FALSE: off ("AUTO" then resolves to the
+# retired single-site table load_seq_bias(type = "aa_codon"), for reproducing runs before 2026-12-16). Returns NULL
+# when off.
 dwell_terms_option <- function() {
   o <- getOption("coverageSim.dwell_terms", NULL)
-  if (is.null(o) || isFALSE(o)) return(NULL)
-  if (isTRUE(o)) return(list())
+  if (isFALSE(o)) return(NULL)
+  if (is.null(o) || isTRUE(o)) return(list())
   if (is.character(o)) return(list(path = o))
   if (is_dwell_terms(o)) return(list(object = o))
-  if (!is.list(o)) stop("coverageSim.dwell_terms must be NULL, TRUE, a path or a list", call. = FALSE)
+  if (!is.list(o)) stop("coverageSim.dwell_terms must be NULL, TRUE, FALSE, a path or a list", call. = FALSE)
   o
 }
 
-# seq_bias = "dwell_terms" (or "AUTO" with the option set) -> the loaded table.
+# Is the dwell_terms path the "AUTO" codon-weight source (the default; off only with options(coverageSim.dwell_terms =
+# FALSE))?
+dwell_terms_active <- function() !is.null(dwell_terms_option())
+
+# seq_bias = "dwell_terms" (or "AUTO" unless the option is FALSE) -> the loaded table.
 resolve_dwell_terms <- function(seq_bias) {
   o <- dwell_terms_option()
   if (is.null(o)) o <- list()

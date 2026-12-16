@@ -123,7 +123,15 @@ list(RFP = "ofst", RNA = "ofst", CAGE = "ofst", PAS = "ofst"). Alternatives:
 "sam" and "bam".}
 
 \item{seq_bias}{the sequence bias used for simulation, default \code{"AUTO"}:
-resolved to \code{load_seq_bias(type = "aa_codon", shift = fragment_geometry$site_reference)}:
+since 2026-12-16 the unified dwell model v2 (\code{\link{load_dwell_terms}}): the shipped human consensus
+snapshot with its spread table (study / library draws), or what \code{options(coverageSim.dwell_terms = ...)}
+selects (e.g. \code{list(organism = "mus_musculus")} for the mouse v2 snapshot, \code{list(spread = FALSE)} for
+the consensus profile only). The weight of a codon position is exp(eta) of the decoding-site ribosome (P site, or
+A site for \code{site_reference = "a_site"}): amino acid + codon per offset -10..+5, pair cells, motifs, start /
+stop states and ramps. \code{"dwell_terms"} or a \code{load_dwell_terms()} object select this path explicitly.
+With \code{options(coverageSim.dwell_terms = FALSE)}, \code{"AUTO"} is the retired single-site table (for
+reproducing runs before 2026-12-16):
+\code{load_seq_bias(type = "aa_codon", shift = fragment_geometry$site_reference)}:
 a codon-level table,
 amino-acid effect x codon-within-amino-acid deviation, from the motif-wise medians of the
 amino-acid and codon alpha estimates measured from the ten

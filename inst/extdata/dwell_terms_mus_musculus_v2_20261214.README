@@ -1,0 +1,19 @@
+organism: mus_musculus
+version: v2_20261214
+model_version: udm-1.0.0
+ORFik: 1.29.37
+written: 2026-12-14 23:40:34
+units: natural log; state/ramp = log effect beyond the elongation prediction (multiplicative)
+coordinates: offsets = codons from the A site (E -2, P -1, A 0); states anchored on the P-site codon
+centring: aa/syn/pair/motif weighted sum-to-zero (frequency in fitted rows)
+model: FULL: aa+syn per offset, 9 pure pair blocks (ridge), PPP@-3/-2 + tunnel K/R, D/E motifs, start/stop states incl. #-1 + ramps; library fits: block, named Pro cell and motif amplitudes
+libraries_elong: 813
+libraries_init_inhib: 28
+pair_lambda_grid: 0.003,0.01,0.03,0.1,0.3,1
+named_cells: E-P:P-P,E-P:P-G,E-P:P-D,E-P:P-E,P-A:P-P,E-A:P-P
+ORFik: 1.29.37 staged 300eced
+atlas_dir: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_mus_musculus_20261214
+tech_rows: /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_mus_musculus_20261214/out/consensus_tech_endbias_per_library.fst
+annotation: old per-species atlas CDS set minus mito, Mus_musculus.GRCm39.108_ensembl.gtf.db transcripts for #-1
+snapshot: consensus:mus_musculus rows only, tech rows dropped; copied 2026-12-16T12:10:33Z from /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_mus_musculus_20261214/out/dwell_model/mus_musculus/dwell_model/v2_20261214/dwell_terms.fst (md5 8cf4bf4aa1810380a97c4398a1312acc)
+spread: dwell_terms_spread_mus_musculus_v2_20261214.csv.gz from /home/rstudio/shared_workspace/hakon_playground/codon_dwell/udm_atlas_v2_mus_musculus_20261214/out/dwell_terms_spread.fst (md5 9e0f5ecaea83269f374b48c15a62a85f; ORFik dwell_terms_spread() over the elong library fits, study = BioProject; 4734 libraries, 404 studies)

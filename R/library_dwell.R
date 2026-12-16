@@ -5,8 +5,12 @@
 #' smoothing step of the sequence bias (where the replicate-shared pauses of \code{\link{codon_bias_options}} also act),
 #' as \code{exp(sum_k M[codon at i + k, k])} for the decoding-site codon i and offsets k = -10..+5 relative to the A site
 #' (for P-site placements the A site is i + 1). They read the codon identities from the sequence, so they work with
-#' any \code{seq_bias}; the default ("AUTO", \code{load_seq_bias(type = "aa_codon")}) is codon level:
-#' the amino-acid effect of the \code{"AA"} table times each codon's deviation from its synonymous codons.
+#' any \code{seq_bias}. The default \code{seq_bias} ("AUTO") is the unified dwell model v2 since 2026-12-16
+#' (\code{\link{load_dwell_terms}}), which already has the -10..+5 context and study / library draws: with it the
+#' \code{global} and \code{study_dwell} layers are refused (double counting); tissue groups and peaky libraries stay.
+#' With \code{options(coverageSim.dwell_terms = FALSE)} "AUTO" is the retired \code{load_seq_bias(type = "aa_codon")}
+#' table (codon level: the amino-acid effect of the \code{"AA"} table times each codon's deviation from its
+#' synonymous codons).
 #' Values ship in \code{inst/extdata/codon_dwell_human.csv} (built by \code{analysis/R/build_codon_dwell_human.R}).
 #'
 #' \describe{
