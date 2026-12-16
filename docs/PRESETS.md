@@ -12,12 +12,13 @@ The codon layer is also available alone as `codon_bias_preset("clean")` / `codon
 | Genome | human lengths, uORF count per gene drawn from the human distribution, cap 1 | human lengths, uORF count per gene from the human distribution (0.59 none), cap 5 | human lengths, flatter count distribution (human^0.7), cap 5 |
 | Gene dispersion `dispMeanRel` | 1/x + 0.001 | 4/x + 0.01 | 8/x + 0.4 |
 | RFP regions leader / CDS / trailer / uORF | 0.006 / 0.98 / 0.006 / 0.008 | 0.025 / 0.938 / 0.017 / 0.02 (B1) | 0.09 / 0.75 / 0.13 / 0.03 |
-| Codon layer | `codon_bias_preset("clean")`: human_v2 at half strength (pause_sd 0.375, contrast sd 0.075, field variances / 2, gene sd 0.31) | `"human_v2"` | `"noisy"`: human_v2 + pause_sd 1.0, zero mask 0.3, field variances x2 (50% shared, gene sd 0.8), wider smear, footprint GC bias |
+| Codon weights (`seq_bias = "AUTO"`, since 2026-12-16) | unified dwell model v2 consensus (no study / library draws) | unified dwell model v2 + study and library draws from its spread table | as realistic (same draws for the same study / library names) |
+| Codon layer (`codon_bias_preset()`; on the dwell model path only pauses, residual field and zero mask act: contrast, smoothing, start / stop ratios and Pro-Pro / Pro-run layers off) | `"clean"`: pause_sd 0.375, field variances / 2, gene sd 0.31 (half of human_v2) | `"human_v2"`: pause_sd 0.75, residual field | `"noisy"`: pause_sd 1.0, zero mask 0.3, field variances x2 (50% shared, gene sd 0.8), wider smear, footprint GC bias |
 | 3'UTR layer | human, plateau_prob 0.0225 (half) | `utr3_preset("human")` | human, plateau_prob 0.12 |
 | DMN `dmn_alpha_scale` | 30 | 6 | 1.5 |
 | RNase kernel (RFP) | 0.05, 0, 0, **10**, 0, 0, 0.05 (frame-keeping) | default 0.5, 2, 1, **10**, 2, 1, 0.5 | 1, 3, 2, **10**, 3, 2, 1 |
 | Fragment geometry | human ultraperiodic track (`ultraperiodic_rfp_geometry()`: 155 libraries / 31 studies, frame 0 0.91, 28-29 nt 96%, 21 nt 3%), no frame bias | `realistic_rfp_settings()`: geometry from `rfp_geometry_bank()`, one real study per simulated study, each simulated library one library of that study | as realistic (`rfp_geometry_bank()`, one real study per simulated study, each simulated library one library of that study), widened per library: +-1 nt offset jitter (20% of each offset's reads to each neighbour), 8% extra 20-24 nt reads at the library's most likely offset (+-1), no frame bias (see below; legacy table opt-in) |
-| Codon dwell (`codon_dwell`) | none | `codon_dwell_preset("human")`: H1 context offsets, study and library deviations | as realistic, every library peaky (power 1.6, variance ratio 2.5) |
+| Codon dwell (`codon_dwell`) | none | dwell model path: S12 global / study layers off (the dwell model and its spread carry them), tissue groups / peaky only when marked in colData; retired path: `codon_dwell_preset("human")` (H1 context offsets, study and library deviations) | as realistic, every library peaky (power 1.6, variance ratio 2.5; on the dwell model path on the elongation part only, not on the start / stop states) |
 | Read-end biases (`end_bias`) | none | `method_end_bias("circularization", "RNase I")` (multistudy: one protocol per study from `protocol_mix_observed()`) | the same at 1.5x strength + non-templated 5' T (10% of reads) |
 | Technical artefacts (BAM output) | 5% multimapped molecules, 2% PCR duplicates | 12% multimapped (1 secondary) + 3% contaminant molecules (2 rRNA + 1 paralog source), 10% PCR duplicates | 35% multimapped (2 secondaries) + 6% contaminant molecules (3 rRNA + 2 paralog sources), 20% PCR duplicates, 4 spike sites in 34% of libraries (300-3000 copies) |
 
@@ -32,6 +33,18 @@ dwell model are off (tissue groups and peaky libraries stay), `codon_bias_option
 pro_run)` are ignored (the state rows, Pro-Pro cells and PPP motif carry them), and sharpening / codon smoothing are
 off. The validation numbers on this page were measured before the switch.
 
+Start / stop peaks on the dwell model path come from the model's state rows (`#`, `#+1`, `#-1`, `&-1`, `&`, `&+1`,
+ramps), not from `start_ratio` / `stop_ratio`: clean uses the consensus, realistic and noisy add one study draw
+(sd_study, e.g. 0.83 for `#:ATG`, 0.89-1.03 for `&:<stop>`) and one library draw (sd_library 0.37 / 0.35-0.46) per
+state row from the spread table; noisy's peaky power is kept off these draws (fixed 2026-12-16, review carina-claude
+point A). The draws are deterministic per seed, study and library name, so one simulated study is one draw, not the
+median: with the default names (`study1`, `RFP_WT_1`) the start draw is below and the TAG stop draw above the
+consensus (start / stop peak, Carina's metric, same genome, 1M P-sites: clean 8.4 / 5.0, realistic 2.2 / 7.3).
+Real human libraries (metaprofile collection tables, same metric, CHX / no drug / frozen, frame 0 0.55-0.70,
+n = 1277): start p10 / median / p90 2.1 / 5.2 / 12.9, stop 0.7 / 2.4 / 7.4, stop > start in 26%; between-study sd of
+log start peak 0.91 (spread table 0.83 + 0.37 library). For a typical library use several studies or other study
+names; for fixed peaks give a spread table without state rows (`load_dwell_terms(spread = )`).
+
 Before 2026-12-16 (now `options(coverageSim.dwell_terms = FALSE)`) "AUTO" resolved to
 `load_seq_bias(type = "aa_codon")`, a codon-level table (61 sense codons, the stop codons and the start / start + 1 /
 stop - 1 markers): each codon's weight is its amino acid's weight from the amino-acid table times its deviation from
@@ -42,6 +55,7 @@ offsets on top, as before.
 
 ## Start / stop codon peaks (2026-12-04)
 
+Retired path (`options(coverageSim.dwell_terms = FALSE)`; ignored on the dwell model path, see above):
 `codon_bias_options(start_ratio, stop_ratio)` sets the in-frame read excess at the start codon and at the stop codon
 relative to a typical codon. Preset defaults: human_v2 / realistic 8 / 8, clean 6 / 6, noisy 3 / 3 (noisy is
 deliberately blurred). Source: in-frame start and stop ratios measured on the real Carina v2 libraries (claude-megafst

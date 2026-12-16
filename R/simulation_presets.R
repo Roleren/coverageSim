@@ -114,6 +114,33 @@ preset_dwell_terms_consensus <- function() {
   list(coverageSim.dwell_terms = utils::modifyList(o, list(spread = FALSE)))
 }
 
+# Codon layer part of a preset description. On the unified dwell model path (the seq_bias "AUTO" default since
+# 2026-12-16) the codon weights are exp(eta) of the dwell model, with its start / stop states and ramps; of the
+# codon_bias_preset() only the single-codon pauses, the residual field and (noisy) the zero mask act, while contrast
+# (sharpening), smoothing, start_ratio / stop_ratio and the Pro-Pro / Pro-run layers are off (review carina-claude
+# 20261216 point B). With options(coverageSim.dwell_terms = FALSE) the former codon layer texts.
+preset_codon_text <- function(name) {
+  if (dwell_terms_active()) {
+    off <- "(contrast, smoothing, start / stop ratios and Pro-Pro layers off on this path)"
+    switch(name,
+      clean = paste("codon weights from the unified dwell model v2 consensus (seq_bias 'AUTO': amino acid + codon per",
+                    "offset -10..+5, pair cells, motifs, start / stop states and ramps; no study / library draws),",
+                    "single-codon pauses and residual field of codon_bias_preset('clean') at half the realistic strength",
+                    off),
+      realistic = paste("codon weights from the unified dwell model v2 (seq_bias 'AUTO': amino acid + codon per offset",
+                        "-10..+5, pair cells, motifs, start / stop states and ramps) with study and library draws from",
+                        "its spread table, single-codon pauses and residual field of codon_bias_preset('human_v2')", off),
+      noisy = paste("codon weights from the unified dwell model v2 with study and library draws from its spread table",
+                    "(as realistic), single-codon pauses at pause_sd 1.0", off),
+      clean_legacy = paste("codon weights from the unified dwell model v2 consensus (seq_bias 'AUTO'), no pauses or",
+                           "residual field"))
+  } else switch(name,
+    clean = paste("codon layer human_v2 turned down (pauses, contrast and residual field at half strength)"),
+    clean_legacy = "mild codon dwell without pauses or residual field",
+    realistic = "codon_bias_preset('human_v2')",
+    noisy = NULL)
+}
+
 # End of a preset description: the optional end-bias and codon dwell parts, comma-separated, then a full stop.
 preset_description_extras <- function(name, end_bias, codon_dwell) {
   parts <- c(
@@ -121,9 +148,9 @@ preset_description_extras <- function(name, end_bias, codon_dwell) {
       realistic = "read-end biases of circularization libraries digested with RNase I",
       noisy = "read-end biases of circularization + RNase I at 1.5x strength with the non-templated 5' T"),
     if (isTRUE(codon_dwell)) {
+      # dwell path: the S12 layers are off, codon_dwell adds only tissue groups / peaky libraries (colData marks)
       if (dwell_terms_active()) switch(name,
-        realistic = "unified dwell model v2 (seq_bias 'AUTO', study and library draws from its spread table)",
-        noisy = "unified dwell model v2 (seq_bias 'AUTO', study and library draws from its spread table) with every library peaky (power 1.6, variance ratio 2.5)")
+        noisy = "every library peaky (power 1.6 on the elongation part of the dwell weights, not on start / stop states; variance ratio 2.5)")
       else switch(name,
         realistic = "codon dwell model codon_dwell_preset('human') (per codon and ribosome position, study and library deviations)",
         noisy = "codon dwell model codon_dwell_preset('human') with every library peaky (power 1.6, variance ratio 2.5)")
@@ -144,7 +171,11 @@ with_end_bias <- function(settings, end_bias_fields) {
 #' One parameter set per difficulty level over every simulator layer (genome, gene counts, region shares, codon
 #' structure, fragment geometry and frame, technical artefacts). "realistic" is the calibrated human setting
 #' (\code{codon_bias_preset("human_v2")}, \code{realistic_rfp_settings()}, \code{utr3_preset("human")}, B1 region
-#' shares). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
+#' shares). Codon weights: since 2026-12-16 the unified dwell model v2 (\code{seq_bias = "AUTO"},
+#' \code{\link{load_dwell_terms}}; consensus in "clean", study / library draws from its spread table in "realistic" and
+#' "noisy"), whose state rows set the start / stop peaks; of the \code{codon_bias_preset()} only the pauses, the
+#' residual field and the zero mask then act (contrast, smoothing, \code{start_ratio} / \code{stop_ratio} and the
+#' Pro-Pro layers are off on that path). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
 #' ultraperiodic human libraries with ~90\% frame 0), little codon-level noise, low gene dispersion, few UTR reads,
 #' no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of the geometry
 #' bank, one real study per simulated study and one of its libraries per simulated library, as in "realistic", widened by +-1 nt offset jitter and an
@@ -165,7 +196,8 @@ with_end_bias <- function(settings, end_bias_fields) {
 #'  its length shares include rRNA fragments, hence a bimodal 26 / 31 nt profile).
 #' @param clean_model the "clean" preset (ignored by the others): "ultraperiodic" (default since 2026-12-03; read
 #'  geometry of the human ultraperiodic track, \code{ultraperiodic_rfp_geometry()}, with a frame-keeping narrow RNase
-#'  kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength; weak 3'UTR layer, plateau_prob
+#'  kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength (on the dwell model path: its
+#'  pauses and residual field at half strength on the dwell model consensus); weak 3'UTR layer, plateau_prob
 #'  half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
 #'  \code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.
 #' @param frame_spread logical, opt-in (default FALSE) for "realistic" and "realistic_heterogeneous_multistudy"
@@ -260,9 +292,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
   p <- switch(name,
     clean = if (clean_model == "ultraperiodic") list(
       description = paste("Easier than real data: read geometry of the human ultraperiodic track (frame 0 0.91, mostly",
-                          "28-29 nt) with a frame-keeping narrow RNase kernel, codon layer human_v2 turned down (pauses,",
-                          "contrast and residual field at half strength), weak 3'UTR layer, low gene dispersion, 98% CDS",
-                          "reads, no spikes, no multimapping."),
+                          "28-29 nt) with a frame-keeping narrow RNase kernel,", paste0(preset_codon_text("clean"), ","),
+                          "weak 3'UTR layer, low gene dispersion, 98% CDS reads, no spikes, no multimapping."),
       options = c(list(coverageSim.codon_bias = codon_bias_preset("clean"),
                        coverageSim.utr3 = utils::modifyList(utr3_preset("human"),
                                                             list(plateau_prob = utr3_preset("human")$plateau_prob / 2))),
@@ -278,8 +309,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       technical_artifacts = list(multimapping_rate = 0.05, secondary_alignments = 1L, duplication_rate = 0.02, duplicate_copies = 1L))) else list(
       description = paste("Easier than real data (legacy clean, before 2026-12-03): one P-site offset per read length (bank",
                           "median lengths) and a narrow RNase kernel (frame 0 ~0.9 like the ultraperiodic human libraries),",
-                          "mild codon dwell without pauses or residual field, low gene dispersion, 98% CDS reads, no spikes,",
-                          "no multimapping."),
+                          paste0(preset_codon_text("clean_legacy"), ","),
+                          "low gene dispersion, 98% CDS reads, no spikes, no multimapping."),
       options = c(list(coverageSim.codon_bias = codon_bias_preset("clean_legacy"),
                        coverageSim.utr3 = list()),
                   preset_dwell_terms_consensus()),
@@ -292,7 +323,7 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                       fragment_geometry = with_geometry(geo, single_offset_geometry(geo$distribution)),
                       technical_artifacts = list(multimapping_rate = 0.05, secondary_alignments = 1L, duplication_rate = 0.02, duplicate_copies = 1L))),
     realistic = list(
-      description = paste("Calibrated human setting: codon_bias_preset('human_v2'), realistic_rfp_settings()",
+      description = paste(paste0("Calibrated human setting: ", preset_codon_text("realistic"), ", realistic_rfp_settings()"),
                           if (isTRUE(frame_spread)) {
                             paste("(frame_spread: read geometry and frame-0 share of one of 881 real human libraries per",
                                   "simulated library, from the wide geometry bank; frame-keeping RNase kernel),")
@@ -321,7 +352,8 @@ simulation_preset <- function(name = c("realistic", "clean", "noisy", "realistic
                             paste("Harder than real data: flat P-site offset spread of the legacy SRR12651187 geometry,",
                                   "a wide RNase kernel and a 20-24 nt short-read tail (low periodicity),")
                           },
-                          "doubled residual field with footprint GC bias and a 30% zero mask,",
+                          paste0(c(preset_codon_text("noisy"), "doubled residual field with footprint GC bias and a 30% zero mask,"),
+                                 collapse = ", "),
                           "high gene dispersion, 25% of reads outside the CDS (contamination-like background),",
                           "spikes in a third of the libraries, 35% multimapped reads, 20% PCR duplicates,",
                           paste0("uORF counts per leader from a flatter human distribution (up to 5)", preset_description_extras("noisy", end_bias, codon_dwell))),

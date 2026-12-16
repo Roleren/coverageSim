@@ -20,6 +20,11 @@
     context, pairs, motifs, start / stop states; no sharpening or codon smoothing; `codon_bias_options(start_ratio,
     stop_ratio, pp_stall, pro_run)` ignored with a message; per-library deviations from the spread table). Same seed,
     different numbers; the validation numbers in `docs/PRESETS.md` were measured before the switch.
+  - Review carina-claude 2026-12-16: (A) peaky power (noisy) no longer acts on the library's own start / stop / ramp
+    draws, and the powered elongation part keeps its mean, so start / stop peaks follow the model's state rows in
+    every preset; the realistic / noisy start-stop levels are one study draw of the spread table (docs/PRESETS.md,
+    real reference numbers). (B) preset descriptions and the PRESETS.md table describe the dwell model path (codon
+    weights from the model; of `codon_bias_preset()` only pauses, residual field and zero mask act).
 
 * Unified dwell model as an opt-in codon-weight source (draft, branch feature/unified-dwell-terms, 2026-12-11; plan
   claude-megafst unified_dwell_plan_20261211/PLAN.md sections 1.1 and 2, decisions D-a..D-g approved by Håkon).

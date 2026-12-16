@@ -347,6 +347,12 @@ test_that("presets with the default: S12 layers off, clean takes the consensus w
   expect_equal(re$options$coverageSim.codon_dwell$global, "none")
   expect_false(re$options$coverageSim.codon_dwell$study_dwell)
   expect_match(re$description, "unified dwell model v2")
+  # review 20261216 B: descriptions name what acts on the dwell model path, not the retired codon layer
+  expect_no_match(re$description, "codon_bias_preset('human_v2'), realistic_rfp", fixed = TRUE)
+  expect_match(re$description, "start / stop ratios", fixed = TRUE)
+  expect_no_match(cl$description, "turned down", fixed = TRUE)
+  expect_match(cl$description, "dwell model v2 consensus", fixed = TRUE)
+  expect_match(simulation_preset("noisy")$description, "not on start / stop states", fixed = TRUE)
   # a user organism choice survives the clean preset
   withr::local_options(coverageSim.dwell_terms = list(organism = "mus_musculus"))
   expect_identical(simulation_preset("clean")$options$coverageSim.dwell_terms,
@@ -355,6 +361,8 @@ test_that("presets with the default: S12 layers off, clean takes the consensus w
   withr::local_options(coverageSim.dwell_terms = FALSE)
   expect_null(simulation_preset("clean")$options$coverageSim.dwell_terms)
   expect_equal(simulation_preset("realistic")$options$coverageSim.codon_dwell$global, "h1")
+  expect_match(simulation_preset("clean")$description, "turned down", fixed = TRUE)
+  expect_match(simulation_preset("realistic")$description, "codon_bias_preset('human_v2'), realistic_rfp", fixed = TRUE)
 })
 
 test_that("simNGScoverage default run uses the human v2 snapshot with library draws (record)", {

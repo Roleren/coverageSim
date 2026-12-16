@@ -34,7 +34,8 @@ vary like real ones (real p10-p90 0.46-0.80) instead of 0.56-0.62.}
 
 \item{clean_model}{the "clean" preset (ignored by the others): "ultraperiodic" (default since 2026-12-03; read
 geometry of the human ultraperiodic track, \code{ultraperiodic_rfp_geometry()}, with a frame-keeping narrow RNase
-kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength; weak 3'UTR layer, plateau_prob
+kernel; codon layer \code{codon_bias_preset("clean")} = human_v2 at half strength (on the dwell model path: its
+pauses and residual field at half strength on the dwell model consensus); weak 3'UTR layer, plateau_prob
 half of human) or "legacy" (the former clean: bank median collapsed to one offset per length, narrow kernel,
 \code{codon_bias_preset("clean_legacy")}, 3'UTR layer off), for reproducing earlier runs.}
 
@@ -77,7 +78,11 @@ withr::with_options(p$options, {
 One parameter set per difficulty level over every simulator layer (genome, gene counts, region shares, codon
 structure, fragment geometry and frame, technical artefacts). "realistic" is the calibrated human setting
 (\code{codon_bias_preset("human_v2")}, \code{realistic_rfp_settings()}, \code{utr3_preset("human")}, B1 region
-shares). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
+shares). Codon weights: since 2026-12-16 the unified dwell model v2 (\code{seq_bias = "AUTO"},
+\code{\link{load_dwell_terms}}; consensus in "clean", study / library draws from its spread table in "realistic" and
+"noisy"), whose state rows set the start / stop peaks; of the \code{codon_bias_preset()} only the pauses, the
+residual field and the zero mask then act (contrast, smoothing, \code{start_ratio} / \code{stop_ratio} and the
+Pro-Pro layers are off on that path). "clean" is easier than real data: high periodicity (one P-site offset per read length, as in the
 ultraperiodic human libraries with ~90\% frame 0), little codon-level noise, low gene dispersion, few UTR reads,
 no spikes, no multimapping. "noisy" is harder than real data: low periodicity (the read geometry of the geometry
 bank, one real study per simulated study and one of its libraries per simulated library, as in "realistic", widened by +-1 nt offset jitter and an
