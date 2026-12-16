@@ -26,6 +26,10 @@
   message when no spread table is given (every library then gets the consensus profile); the `&+1` state has no
   position on the A-site path (documented in `dwell_eta()`); one default (1) for `dwell_a_shift` lookups.
 
+* New opt-in `plant_overlap_orf()` (2026-12-12, explainability truth check S22): adds a translated out-of-frame ORF that
+  overlaps the CDS (uoORF from the leader or intORF, CDS frame +1/+2) to a per-nucleotide weight vector: b x local host
+  density per ORF codon, with the host frame profile placed in the ORF frame. Nothing calls it by default.
+
 * uORF reads only for genes with a uORF (Carina, Håkon, 2026-12-10): `simCountTablesRegions(genes_with_uorf)` (default
   NULL = former behaviour, identical draws). When given, the uORF proportion is the library-wide uORF share: genes
   without a uORF get no uORF reads, genes with a uORF a correspondingly higher share, so every region keeps its set
