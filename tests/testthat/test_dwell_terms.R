@@ -234,11 +234,10 @@ test_that("review 20261211: peaky power leaves the state factor unchanged on the
 })
 
 test_that("review 20261216 A: peaky power acts on elongation only, also on the library's own state draws", {
-  # elongation part powered and rescaled to its mean, states (consensus x library draw) multiplied back unchanged
+  # elongation part powered, states (consensus x library draw) multiplied back unchanged
   e <- c(1, 0.5, 2, 1, 1.5, 0.8); s <- c(6, 1.2, 1, 1, 1, 3)
   y <- coverageSim:::peaky_weights(e * s, 1.6, s)
-  expect_equal(mean(y / s), mean(e))
-  expect_equal((y / s) / e^1.6, rep((y / s)[1], 6))
+  expect_equal(y, e^1.6 * s)
   # library factors carry their state + ramp part; sim_sequence_bias() takes it out of the power
   f <- udm_write_toy(withr::local_tempdir())
   spread <- data.table::data.table(window = c("w10_5", "state", "state"), term_class = c("aa", "state", "state"),

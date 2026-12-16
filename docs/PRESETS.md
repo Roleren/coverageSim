@@ -39,7 +39,11 @@ ramps), not from `start_ratio` / `stop_ratio`: clean uses the consensus, realist
 state row from the spread table; noisy's peaky power is kept off these draws (fixed 2026-12-16, review carina-claude
 point A). The draws are deterministic per seed, study and library name, so one simulated study is one draw, not the
 median: with the default names (`study1`, `RFP_WT_1`) the start draw is below and the TAG stop draw above the
-consensus (start / stop peak, Carina's metric, same genome, 1M P-sites: clean 8.4 / 5.0, realistic 2.2 / 7.3).
+consensus (start / stop peak, Carina's metric, same genome, 1M P-sites: clean 8.4 / 5.0, realistic 2.2 / 7.3, noisy
+1.1 / 3.4; noisy was 1.5 / 6.0 while the power still acted on the draws). Noisy's power still acts on the start / stop
+codons' own elongation context, as on every codon, so its peaks sit a little lower relative to the interior
+(P-site weights of library 1: start 1.29 -> 0.71, stop 5.8 -> 3.9 at power 1.6). Real libraries with frame 0 < 0.45:
+start 0.6 / 2.3 / 9.1, stop 0.5 / 1.4 / 4.8.
 Real human libraries (metaprofile collection tables, same metric, CHX / no drug / frozen, frame 0 0.55-0.70,
 n = 1277): start p10 / median / p90 2.1 / 5.2 / 12.9, stop 0.7 / 2.4 / 7.4, stop > start in 26%; between-study sd of
 log start peak 0.91 (spread table 0.83 + 0.37 library). For a typical library use several studies or other study

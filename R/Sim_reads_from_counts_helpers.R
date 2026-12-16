@@ -722,17 +722,14 @@ apply_autocorrelation_kernel <- function(signal, kernel) {
 # would get a different amount of smearing than the simulation it is meant to
 # mirror, with nothing in the output to show it.
 # Peaky-library power on codon weights; state_factor (dwell_terms path: the library's start / stop states and ramps,
-# consensus x library draw) is divided out before the power and multiplied back after, so only the elongation contrast
-# is sharpened. The powered elongation part is rescaled to its own mean before the states go back on, so the start /
-# stop peaks keep their height relative to the CDS interior (without it, mean(e^p) > mean(e)^p lowers every state
-# relative to the interior; review carina-claude 20261216 point A).
+# consensus x library draw; review carina-claude 20261216 point A) is divided out before the power and multiplied back
+# after, so only the elongation contrast is sharpened. The start / stop codons' own elongation context is powered like
+# every codon's, so a peaky library's start / stop peaks still drop somewhat relative to the CDS interior
+# (e_1^p / mean(e^p) < e_1 / mean(e) for a typical codon).
 peaky_weights <- function(x, peaky_power, state_factor = NULL) {
   if (peaky_power == 1) return(x)
-  if (!is.null(state_factor) && length(state_factor) == length(x)) {
-    e <- x / state_factor
-    ep <- e^peaky_power
-    ep * (mean(e) / mean(ep)) * state_factor
-  } else x^peaky_power
+  if (!is.null(state_factor) && length(state_factor) == length(x)) (x / state_factor)^peaky_power * state_factor
+  else x^peaky_power
 }
 
 sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
