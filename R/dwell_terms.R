@@ -485,11 +485,17 @@ dwell_terms_run_setup <- function(seq_bias, coldata, libnames) {
 }
 
 # Library factors exp(eta_library - eta_consensus) per gene, multiplied into sim_sequence_bias()'s codon_factors.
+# attr "udm_state": the state + ramp part of those factors, exp(state_library - state_consensus), so peaky_weights() can
+# keep the library's start / stop draw out of the peaky power.
 dwell_terms_library_factors <- function(run, codons, library, a_shift = 1L) {
   if (is.null(run) || is.null(codons) || !library %in% names(run$tables)) return(NULL)
   el <- dwell_eta_vectors(run$tables[[library]], codons, a_shift)
   ec <- dwell_eta_vectors(run$consensus, codons, a_shift)
-  Map(function(a, b) exp(a - b), el, ec)
+  sl <- dwell_eta_vectors(run$tables[[library]], codons, a_shift, part = "dw_state")
+  sc <- dwell_eta_vectors(run$consensus, codons, a_shift, part = "dw_state")
+  out <- Map(function(a, b) exp(a - b), el, ec)
+  attr(out, "udm_state") <- Map(function(a, b) exp(a - b), sl, sc)
+  out
 }
 
 # Provenance of the dwell_terms used (simulation record, PLAN 1.1).

@@ -721,12 +721,18 @@ apply_autocorrelation_kernel <- function(signal, kernel) {
 # for the same quantity are a trap: a script calling this function directly
 # would get a different amount of smearing than the simulation it is meant to
 # mirror, with nothing in the output to show it.
-# Peaky-library power on codon weights; state_factor (dwell_terms path: consensus start / stop states and ramps) is
-# divided out before the power and multiplied back after, so only the elongation contrast is sharpened.
+# Peaky-library power on codon weights; state_factor (dwell_terms path: the library's start / stop states and ramps,
+# consensus x library draw) is divided out before the power and multiplied back after, so only the elongation contrast
+# is sharpened. The powered elongation part is rescaled to its own mean before the states go back on, so the start /
+# stop peaks keep their height relative to the CDS interior (without it, mean(e^p) > mean(e)^p lowers every state
+# relative to the interior; review carina-claude 20261216 point A).
 peaky_weights <- function(x, peaky_power, state_factor = NULL) {
   if (peaky_power == 1) return(x)
-  if (!is.null(state_factor) && length(state_factor) == length(x)) (x / state_factor)^peaky_power * state_factor
-  else x^peaky_power
+  if (!is.null(state_factor) && length(state_factor) == length(x)) {
+    e <- x / state_factor
+    ep <- e^peaky_power
+    ep * (mean(e) / mean(ep)) * state_factor
+  } else x^peaky_power
 }
 
 sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
@@ -850,7 +856,10 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
   # On the dwell_terms path the power acts on the elongation part only: the start / stop states and ramps (consensus
   # state factor) are divided out before and multiplied back after, so peaky libraries get sharper codon contrast but
   # not sharper start / stop peaks (peaky calibration is on elongation clumping, RUST).
+  # The library's state factor is the consensus one times the library's own state / ramp draw (spread table,
+  # attr "udm_state" of codon_factors), so the power does not amplify the library's start / stop deviations either.
   sf <- if (udm) attr(alpha_matrix, "state_factor") else NULL
+  sf_lib <- if (udm) attr(codon_factors, "udm_state") else NULL
   if (!is.null(alpha_matrix) && (!is.null(codon_factors) || peaky_power != 1)) {
     res <- lapply(seq_along(res), function(i) {
       x <- res[[i]]
@@ -858,7 +867,9 @@ sim_sequence_bias <- function(ideal_coverage, lengths, alpha_matrix,
         if (length(codon_factors[[i]]) != length(x)) stop("codon_factors do not match the codons of gene ", i)
         x <- x * codon_factors[[i]]
       }
-      peaky_weights(x, peaky_power, sf[[i]])
+      s <- sf[[i]]
+      if (!is.null(s) && !is.null(sf_lib) && length(sf_lib[[i]]) == length(s)) s <- s * sf_lib[[i]]
+      peaky_weights(x, peaky_power, s)
     })
   }
   # Step 1c3 (opt-in, codon_bias_options(pp_stall, pro_run), port S13): codon-identity pauses after the dwell layers,

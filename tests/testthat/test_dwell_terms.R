@@ -233,6 +233,37 @@ test_that("review 20261211: peaky power leaves the state factor unchanged on the
   expect_equal(x / x[2], c(4, 1, 4, 1, 3), tolerance = 1e-8)
 })
 
+test_that("review 20261216 A: peaky power acts on elongation only, also on the library's own state draws", {
+  # elongation part powered and rescaled to its mean, states (consensus x library draw) multiplied back unchanged
+  e <- c(1, 0.5, 2, 1, 1.5, 0.8); s <- c(6, 1.2, 1, 1, 1, 3)
+  y <- coverageSim:::peaky_weights(e * s, 1.6, s)
+  expect_equal(mean(y / s), mean(e))
+  expect_equal((y / s) / e^1.6, rep((y / s)[1], 6))
+  # library factors carry their state + ramp part; sim_sequence_bias() takes it out of the power
+  f <- udm_write_toy(withr::local_tempdir())
+  spread <- data.table::data.table(window = c("w10_5", "state", "state"), term_class = c("aa", "state", "state"),
+                                   term = c("A:K", "#:ATG", "&:TAA"), sd_study = c(0.3, 0.8, 0.8),
+                                   sd_library = c(0.1, 0.4, 0.4), amp_sd_study = NA_real_, amp_sd_library = NA_real_)
+  dt <- load_dwell_terms("human", path = f, spread = spread)
+  run <- dwell_terms_run_setup(dt, list(study = "S1"), "lib1")
+  cods <- list(g1 = c("ATG", "AAA", "CCC", "AAA", "GGG", "TTT", "AAA", "CCC", "TAA"))
+  fac <- dwell_terms_library_factors(run, cods, "lib1", 1L)
+  st <- attr(fac, "udm_state")[[1]]
+  expect_equal(log(st), dwell_eta_vectors(run$tables$lib1, cods, part = "dw_state")[[1]] -
+                 dwell_eta_vectors(run$consensus, cods, part = "dw_state")[[1]])
+  expect_false(isTRUE(all.equal(st[1], 1)))                     # the library's #:ATG draw
+  am <- list(g1 = exp(dwell_eta_vectors(dt$terms, cods)[[1]]))
+  sf <- exp(dwell_eta_vectors(dt$terms, cods, part = "dw_state")[[1]])
+  attr(am, "dwell_terms") <- TRUE; attr(am, "state_factor") <- list(sf)
+  w <- coverageSim:::sim_sequence_bias(NULL, 3L * length(cods$g1), am, seq_acf = NULL, rnase_acf = NULL,
+                                       codon_factors = fac, peaky_power = 1.6)[[1]]
+  w <- w[seq(1L, length(w), 3L)]
+  full_state <- sf * st
+  elong <- am$g1 * fac[[1]] / full_state
+  r <- (w / full_state) / elong^1.6
+  expect_equal(r, rep(r[1], length(r)))          # every codon: elongation^1.6 x its full state, no state^1.6
+})
+
 # ---- v2 default switch (2026-12-16) --------------------------------------------------------------------------------
 
 udm_v2_expect <- function(dt, org, version) {

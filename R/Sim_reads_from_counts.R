@@ -681,7 +681,10 @@ nt_coverage_all_regions <- function(count_table_regions, libClass,
                                              get0(paste0("seq_codons_", region), envir = env, inherits = FALSE),
                                              colnames(count_table_regions),
                                              get0("dwell_a_shift", envir = env, inherits = FALSE, ifnotfound = 1L))
-        if (!is.null(udm_f)) dwell$factors <- if (is.null(dwell$factors)) udm_f else Map(`*`, dwell$factors, udm_f)
+        if (!is.null(udm_f)) {
+          dwell$factors <- if (is.null(dwell$factors)) udm_f else Map(`*`, dwell$factors, udm_f)
+          attr(dwell$factors, "udm_state") <- attr(udm_f, "udm_state")   # kept out of the peaky power
+        }
         # Opt-in layers (study_profile_options(), frame_variation_options(), mappability_options()); NULL when off.
         hier_layers <- hier_layers_for_region(
           region, count_table_regions,
